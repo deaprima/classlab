@@ -19,8 +19,8 @@ export const authClient = axios.create({
 })
 
 // The refresh cookie is rotated on every use and replaying an old one revokes the whole session family
-// (decisions.md, Phase 1). Refreshes must therefore never overlap: callers in this tab share one
-// request, and a Web Lock makes other tabs wait so each refresh sends the newest cookie.
+// (Refresh in api/internal/auth/service.go). Refreshes must therefore never overlap: callers in this tab
+// share one request, and a Web Lock makes other tabs wait so each refresh sends the newest cookie.
 const REFRESH_LOCK = 'classlab-auth-refresh'
 let refreshInFlight: Promise<string> | null = null
 

@@ -9,9 +9,9 @@ import (
 
 const megabyte = 1 << 20
 
-// Business holds the tunable numbers behind BR-11 to BR-28. Unlike the older settings in Config, a
-// malformed value stops the server at start instead of silently falling back to the default, because
-// a typo here would quietly change who may book, who is blocked, or when a booking expires.
+// Business holds the tunable numbers behind BR-11 to BR-28. As with every setting in Config, a malformed
+// value stops the server at start instead of silently falling back to the default, because a typo here
+// would quietly change who may book, who is blocked, or when a booking expires.
 type Business struct {
 	PendingTTL time.Duration // BR-22: how long a booking may wait for a decision
 	EditCutoff time.Duration // BR-26: edits close this long before start_at
@@ -87,7 +87,7 @@ func (r *envReader) bytes(key string, defMB int) int64 {
 	return int64(r.integer(key, defMB)) * megabyte
 }
 
-// loadBusiness reads the BR-11 to BR-28 settings; the defaults are the values in brief.md section 4.3.
+// loadBusiness reads the BR-11 to BR-28 settings; the defaults are the values in docs/business-rules.md section 4.3.
 func loadBusiness(get func(string) string) (Business, error) {
 	r := envReader{get: get}
 	b := Business{

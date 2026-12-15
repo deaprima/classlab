@@ -24,6 +24,16 @@ jobs:
         with:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
+      # setup-go installs the toolchain line of go.mod; the release binary is built by the golang image in
+      # the Dockerfile. Both must be the same compiler, so a bump of one alone (a Dependabot PR) fails here.
+      - name: Go toolchain matches the Docker image
+        run: |
+          mod="$(sed -n 's/^toolchain go//p' go.mod)"
+          img="$(sed -n 's/^FROM golang:\([0-9.]*\)-alpine.*/\1/p' Dockerfile)"
+          if [ -z "$mod" ] || [ "$mod" != "$img" ]; then
+            echo "::error::go.mod toolchain is go${mod:-<missing>} but the Dockerfile builds with golang:${img}; make them equal."
+            exit 1
+          fi
       - run: go vet ./...
       # The tests start Postgres with testcontainers; Docker is available on the runner.
       - run: go test ./...
@@ -57,6 +67,17 @@ jobs:
       - run: pnpm test:browser:install
       - run: pnpm test
       - run: pnpm audit --prod
+
+  # The production images are what actually ships: a base image bump (Node, Go, Caddy, Alpine) can break
+  # the build without touching any code the other jobs run.
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the API image
+        run: docker build --build-arg VERSION=ci -t classlab-api:ci api
+      - name: Build the web image
+        run: docker build -t classlab-web:ci web
 
   smoke:
     runs-on: ubuntu-24.04

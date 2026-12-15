@@ -39,7 +39,7 @@ $COMPOSE exec -T postgres pg_restore -U classlab -d classlab --exit-on-error --n
 
 if [ -n "$UPLOADS" ]; then
   echo "restoring the uploads"
-  docker run --rm -i -v classlab-prod_uploads:/data alpine:3.21 \
+  docker run --rm -i -v classlab-prod_uploads:/data alpine:3.24.4 \
     sh -c 'find /data -mindepth 1 -delete && tar -xzf - -C /data && chown -R 10001:10001 /data' < "$UPLOADS"
 fi
 

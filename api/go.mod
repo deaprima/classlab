@@ -2,6 +2,9 @@ module classlab/api
 
 go 1.26.11
 
+// The compiler CI tests with and the Dockerfile builds with; keep it equal to the golang image tag.
+toolchain go1.27.4
+
 require (
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/go-chi/chi/v5 v5.5.0

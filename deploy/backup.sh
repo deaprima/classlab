@@ -50,7 +50,7 @@ mv "$DB_FILE.part" "$DB_FILE"
 
 echo "[$(date -Iseconds)] archiving the uploads"
 # The volume is read-only for this container, so a mistake here cannot touch the files.
-docker run --rm -v classlab-prod_uploads:/data:ro alpine:3.21 tar -czf - -C /data . > "$UPLOADS_FILE.part"
+docker run --rm -v classlab-prod_uploads:/data:ro alpine:3.24.4 tar -czf - -C /data . > "$UPLOADS_FILE.part"
 tar -tzf "$UPLOADS_FILE.part" > /dev/null
 mv "$UPLOADS_FILE.part" "$UPLOADS_FILE"
 

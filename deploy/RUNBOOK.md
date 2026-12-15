@@ -118,8 +118,8 @@ keamanan tidak masuk sendiri; naikkan dengan sengaja:
 
 | Image | Ada di |
 |---|---|
-| `golang:1.26.x-alpine` (samakan dengan `go` di `api/go.mod`) | `api/Dockerfile` |
-| `alpine:3.21.x` | `api/Dockerfile` |
+| `golang:1.27.x-alpine` (samakan dengan `toolchain` di `api/go.mod`; CI gagal bila berbeda) | `api/Dockerfile` |
+| `alpine:3.24.x` | `api/Dockerfile`, `deploy/backup.sh`, `deploy/restore.sh` |
 | `node:22.x-alpine` | `web/Dockerfile` |
 | `caddy:2.x-alpine` | `web/Dockerfile` |
 | `postgres:16.x-alpine` (tetap di versi mayor 16 supaya data lama terbaca) | `docker-compose.yml`, `deploy/docker-compose.prod.yml`, `deploy/restore-test.sh`, `api/internal/platform/testdb/testdb.go` |
