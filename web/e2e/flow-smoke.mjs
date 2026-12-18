@@ -1,6 +1,9 @@
-// End-to-end smoke test: one booking through the real web app, API and database, from
-// request to history. A student requests a lab, the lab head approves it, the student checks in with the
-// room's QR link, checks out with a photo from Chromium's fake camera, and finds it in the history.
+// End-to-end smoke test through the real web app, API and database, in three flows:
+//   1. A student requests a lab, the lab head approves it, the student checks in with the room's QR link,
+//      checks out with a photo from Chromium's fake camera, and finds it in the history.
+//   2. A second student checks out of another lab reporting damage; the lab head finds the report, made
+//      from the same photo, on the damage board (BR-12).
+//   3. The lab head rejects a request with a reason; the student reads it in the notifications (BR-04).
 //
 // Check-in only opens 15 minutes before the start, so the API runs with DEV_CLOCK_START set to tomorrow
 // 08:50 WIB and the browser clock is moved to the same instant; the test then runs at any hour of the day.
@@ -39,11 +42,19 @@ const PASSWORD = 'classlab-dev-2026'
 const ADMIN = '197501012000011001'
 const KALAB = '197805202005011003'
 const STUDENT = '2021101001'
+const STUDENT_B = '2021101002'
 
 // Tomorrow in WIB, so the slot is always in the future and inside lab hours (07:00 to 21:00).
 const DAY = new Date(Date.now() + 7 * 3600_000 + 24 * 3600_000).toISOString().slice(0, 10)
 const START = `${DAY}T08:50:00+07:00`
-const PURPOSE = `Praktikum E2E ${Date.now().toString(36)}`
+const RUN = Date.now().toString(36)
+const PURPOSE = `Praktikum E2E ${RUN}`
+const DAMAGE_PURPOSE = `Praktikum rusak ${RUN}`
+const DAMAGE_NOTE = `Proyektor tidak menyala ${RUN}`
+const REJECT_PURPOSE = `Rapat ditolak ${RUN}`
+const REJECT_REASON = `Lab dipakai kalibrasi alat ${RUN}`
+// The rejected request sits later the same day, away from the 09:00 slots the other flows use.
+const at = (hhmm) => `${DAY}T${hhmm}:00+07:00`
 
 function run(cmd, args, opts = {}) {
   const res = spawnSync(cmd, args, { encoding: 'utf8', ...opts })
@@ -152,13 +163,26 @@ async function signIn(identifier) {
 }
 
 try {
-  let room, adminToken, booking
-  await step('admin prepares a lab room', null, async () => {
+  let room, room2, adminToken, kalabToken, booking, damageBooking
+  await step('admin prepares two lab rooms', null, async () => {
     const login = await apiCall('POST', '/auth/login', null, { identifier: ADMIN, password: PASSWORD })
     adminToken = login.access_token
-    room = await apiCall('POST', '/rooms', adminToken, {
-      org_unit_id: login.user.org_unit_id, code: 'E2E-LAB', name: 'Lab Uji E2E', type: 'LAB', capacity: 30, facilities: [],
+    const lab = (code, name) => apiCall('POST', '/rooms', adminToken, {
+      org_unit_id: login.user.org_unit_id, code, name, type: 'LAB', capacity: 30, facilities: [],
     })
+    room = await lab('E2E-LAB', 'Lab Uji E2E')
+    room2 = await lab('E2E-LAB-2', 'Lab Uji E2E 2')
+  })
+
+  // Flow 2 is set up through the API (the approval screen is covered by flow 1) so its 09:00 check-in is
+  // still inside the window when its turn comes.
+  await step('second student holds an approved slot in the other lab', null, async () => {
+    const student = await apiCall('POST', '/auth/login', null, { identifier: STUDENT_B, password: PASSWORD })
+    damageBooking = await apiCall('POST', '/bookings', student.access_token, {
+      room_id: room2.id, start_at: at('09:00'), end_at: at('10:00'), purpose: DAMAGE_PURPOSE,
+    })
+    kalabToken = (await apiCall('POST', '/auth/login', null, { identifier: KALAB, password: PASSWORD })).access_token
+    await apiCall('POST', `/bookings/${damageBooking.id}/approve`, kalabToken)
   })
 
   const student = await signIn(STUDENT)
@@ -220,6 +244,75 @@ try {
     const events = psql(`SELECT string_agg(to_status::text, '>' ORDER BY created_at) FROM booking_events WHERE booking_id = '${booking.id}'`)
     expectEqual(events, 'MENUNGGU>DISETUJUI>BERLANGSUNG>SELESAI', 'status history')
   })
+
+  // Flow 2: a check-out that reports damage.
+  const studentB = await signIn(STUDENT_B)
+  await step('second student checks in to the other lab', studentB, async () => {
+    const qr = await apiCall('GET', `/rooms/${room2.id}/qr`, adminToken)
+    await studentB.goto(qr.url)
+    await studentB.getByText('Check-in berhasil').waitFor()
+  })
+
+  await step('second student checks out reporting damage', studentB, async () => {
+    await studentB.getByRole('link', { name: 'Check-out' }).click()
+    await studentB.getByRole('radio', { name: 'Ada kerusakan' }).click()
+    await studentB.getByLabel('Apa yang rusak?').fill(DAMAGE_NOTE)
+    await studentB.getByRole('button', { name: 'Buka kamera' }).click()
+    await studentB.getByRole('button', { name: 'Jepret' }).click()
+    await studentB.getByRole('button', { name: 'Gunakan foto' }).click()
+    const done = studentB.waitForResponse((r) => r.url().endsWith(`/bookings/${damageBooking.id}/check-out`))
+    await studentB.getByRole('button', { name: 'Check-out' }).click()
+    expectEqual((await done).status(), 200, 'check-out status')
+    await studentB.getByText('Check-out berhasil').waitFor()
+  })
+
+  await step('lab head finds the report on the damage board', kalab, async () => {
+    await kalab.goto(`${BASE}/reports`)
+    const fresh = kalab.getByRole('region', { name: 'Kolom Baru' })
+    await fresh.getByText(DAMAGE_NOTE).waitFor()
+    await fresh.getByText('E2E-LAB-2').waitFor()
+  })
+
+  await step('database ties the report to the check-out photo', null, async () => {
+    const row = psql(`SELECT b.status || ',' || d.status || ',' || (d.description = '${DAMAGE_NOTE}')
+      FROM bookings b JOIN damage_reports d ON d.attachment_id = b.checkout_attachment_id
+      WHERE b.id = '${damageBooking.id}'`)
+    expectEqual(row, 'SELESAI,BARU,true', 'booking status, report status, report text')
+  })
+
+  // Flow 3: a rejection with a reason.
+  let rejected
+  await step('student sends another lab request', null, async () => {
+    const login = await apiCall('POST', '/auth/login', null, { identifier: STUDENT, password: PASSWORD })
+    rejected = await apiCall('POST', '/bookings', login.access_token, {
+      room_id: room.id, start_at: at('13:00'), end_at: at('14:00'), purpose: REJECT_PURPOSE,
+    })
+    expectEqual(rejected.status, 'MENUNGGU', 'new lab booking status')
+  })
+
+  await step('lab head rejects it with a reason', kalab, async () => {
+    await kalab.goto(`${BASE}/approvals`)
+    await kalab.getByText(REJECT_PURPOSE).first().click()
+    await kalab.getByRole('complementary', { name: 'Detail pengajuan' }).getByRole('button', { name: 'Tolak' }).click()
+    const dialog = kalab.getByRole('dialog')
+    await dialog.getByLabel('Alasan penolakan').fill(REJECT_REASON)
+    const done = kalab.waitForResponse((r) => r.url().endsWith(`/bookings/${rejected.id}/reject`))
+    await dialog.getByRole('button', { name: 'Tolak' }).click()
+    expectEqual((await done).status(), 200, 'reject status')
+    await dialog.waitFor({ state: 'detached' })
+  })
+
+  await step('student reads the reason in the notifications', student, async () => {
+    await student.goto(`${BASE}/notifications`)
+    await student.getByText(`Alasan: ${REJECT_REASON}`, { exact: false }).first().waitFor()
+    await student.goto(`${BASE}/bookings`)
+    await student.getByText(REJECT_PURPOSE).first().waitFor()
+  })
+
+  await step('database holds the rejection and its reason', null, async () => {
+    const row = psql(`SELECT status || ',' || (decision_reason = '${REJECT_REASON}') FROM bookings WHERE id = '${rejected.id}'`)
+    expectEqual(row, 'DITOLAK,true', 'status, reason')
+  })
 } catch (err) {
   failed = true
   console.error(`\n${err.stack || err}`)
@@ -230,4 +323,4 @@ try {
 }
 
 if (failed) process.exit(1)
-console.log('\nThe whole flow works end to end.')
+console.log('\nAll three flows work end to end.')
