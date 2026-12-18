@@ -31,7 +31,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - Frontend: variabel `VITE_OPERATING_HOURS_*` dan `VITE_BOOKING_*` dihapus; jam, durasi, dan batas hari sudah dibaca dari kebijakan tipe ruang.
 - Sisa template shadcn-admin di `web/` dihapus (`.github/`, `CHANGELOG.md`, `netlify.toml`, `cz.yaml`), README frontend ditulis ulang, paket bernama `classlab-web`. `web/LICENSE` tetap ada sebagai atribusi MIT.
 - Komentar kode tidak lagi merujuk dokumen kerja lokal yang tidak ada di repo.
-- Smoke test E2E (`pnpm smoke:e2e`) kini mencakup tiga alur: booking sampai riwayat, check-out dengan laporan kerusakan yang muncul di papan laporan Kalab, dan penolakan dengan alasan yang sampai ke notifikasi mahasiswa.
+- Smoke test E2E (`pnpm smoke:e2e`) kini mencakup empat alur: booking sampai riwayat, check-out dengan laporan kerusakan yang muncul di papan laporan Kalab, penolakan dengan alasan yang sampai ke notifikasi mahasiswa, dan impor jadwal akademik oleh TU yang membatalkan booking yang bentrok.
 - Test integrasi backend dipindah dari `api/internal/app` ke `api/test/integration`.
 - README, SECURITY, CONTRIBUTING, dan CODE_OF_CONDUCT ditulis ulang dengan bahasa yang lebih profesional.
 

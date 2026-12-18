@@ -1,9 +1,11 @@
-// End-to-end smoke test through the real web app, API and database, in three flows:
+// End-to-end smoke test through the real web app, API and database, in four flows:
 //   1. A student requests a lab, the lab head approves it, the student checks in with the room's QR link,
 //      checks out with a photo from Chromium's fake camera, and finds it in the history.
 //   2. A second student checks out of another lab reporting damage; the lab head finds the report, made
 //      from the same photo, on the damage board (BR-12).
 //   3. The lab head rejects a request with a reason; the student reads it in the notifications (BR-04).
+//   4. TU imports an academic schedule that collides with an approved booking; the preview names it, the
+//      import cancels it, and the student is told why (BR-23: the academic schedule always wins).
 //
 // Check-in only opens 15 minutes before the start, so the API runs with DEV_CLOCK_START set to tomorrow
 // 08:50 WIB and the browser clock is moved to the same instant; the test then runs at any hour of the day.
@@ -43,6 +45,7 @@ const ADMIN = '197501012000011001'
 const KALAB = '197805202005011003'
 const STUDENT = '2021101001'
 const STUDENT_B = '2021101002'
+const TU = '198203152008012002'
 
 // Tomorrow in WIB, so the slot is always in the future and inside lab hours (07:00 to 21:00).
 const DAY = new Date(Date.now() + 7 * 3600_000 + 24 * 3600_000).toISOString().slice(0, 10)
@@ -53,8 +56,12 @@ const DAMAGE_PURPOSE = `Praktikum rusak ${RUN}`
 const DAMAGE_NOTE = `Proyektor tidak menyala ${RUN}`
 const REJECT_PURPOSE = `Rapat ditolak ${RUN}`
 const REJECT_REASON = `Lab dipakai kalibrasi alat ${RUN}`
-// The rejected request sits later the same day, away from the 09:00 slots the other flows use.
+const LECTURE = `Kuliah Basis Data ${RUN}`
+const DISPLACED_PURPOSE = `Belajar kelompok ${RUN}`
+// The rejected and the displaced requests sit later the same day, away from the 09:00 slots of flows 1 and 2.
 const at = (hhmm) => `${DAY}T${hhmm}:00+07:00`
+// day_of_week in the schedule CSV: 1 = Monday ... 7 = Sunday.
+const DAY_OF_WEEK = new Date(`${DAY}T00:00:00Z`).getUTCDay() || 7
 
 function run(cmd, args, opts = {}) {
   const res = spawnSync(cmd, args, { encoding: 'utf8', ...opts })
@@ -313,6 +320,50 @@ try {
     const row = psql(`SELECT status || ',' || (decision_reason = '${REJECT_REASON}') FROM bookings WHERE id = '${rejected.id}'`)
     expectEqual(row, 'DITOLAK,true', 'status, reason')
   })
+
+  // Flow 4: an academic schedule import that displaces an approved booking.
+  let displaced
+  await step('second student holds an approved afternoon slot', null, async () => {
+    const login = await apiCall('POST', '/auth/login', null, { identifier: STUDENT_B, password: PASSWORD })
+    displaced = await apiCall('POST', '/bookings', login.access_token, {
+      room_id: room.id, start_at: at('15:00'), end_at: at('16:00'), purpose: DISPLACED_PURPOSE,
+    })
+    await apiCall('POST', `/bookings/${displaced.id}/approve`, kalabToken)
+  })
+
+  const tu = await signIn(TU)
+  await step('TU previews a schedule import that collides with it', tu, async () => {
+    await tu.goto(`${BASE}/manage/imports`)
+    const csv = [
+      'room_code,title,day_of_week,start_time,end_time,semester_start,semester_end',
+      `E2E-LAB,${LECTURE},${DAY_OF_WEEK},15:00,16:00,${DAY},${DAY}`,
+    ].join('\n')
+    await tu.getByRole('region', { name: 'Unggah berkas' }).locator('input[type=file]').setInputFiles({
+      name: 'jadwal-e2e.csv', mimeType: 'text/csv', buffer: Buffer.from(csv),
+    })
+    await tu.getByRole('region', { name: 'Pratinjau impor' }).getByText('Berkas valid').waitFor()
+    await tu.getByRole('complementary', { name: 'Ringkasan penerapan' }).getByText(`E2E-LAB · ${LECTURE}`).waitFor()
+  })
+
+  await step('TU applies the import and the booking is cancelled', tu, async () => {
+    const applied = tu.waitForResponse((r) => r.url().endsWith('/api/v1/imports/schedules') && r.request().method() === 'POST')
+    await tu.getByRole('button', { name: 'Terapkan Impor' }).click()
+    expectEqual((await applied).status(), 200, 'import apply status')
+    await tu.getByRole('region', { name: 'Hasil impor' }).getByText('1 booking dibatalkan', { exact: false }).waitFor()
+  })
+
+  await step('second student is told the schedule took the slot', studentB, async () => {
+    await studentB.goto(`${BASE}/notifications`)
+    await studentB.getByText(`dibatalkan karena jadwal akademik: ${LECTURE}`, { exact: false }).first().waitFor()
+  })
+
+  await step('database holds the cancellation and the lecture', null, async () => {
+    const booking = psql(`SELECT status FROM bookings WHERE id = '${displaced.id}'`)
+    expectEqual(booking, 'DIBATALKAN', 'displaced booking status')
+    const lecture = psql(`SELECT count(*) FROM room_schedules WHERE room_id = '${room.id}' AND source = 'AKADEMIK'
+      AND title = '${LECTURE}' AND start_at = '${at('15:00')}'`)
+    expectEqual(lecture, '1', 'imported lecture rows')
+  })
 } catch (err) {
   failed = true
   console.error(`\n${err.stack || err}`)
@@ -323,4 +374,4 @@ try {
 }
 
 if (failed) process.exit(1)
-console.log('\nAll three flows work end to end.')
+console.log('\nAll four flows work end to end.')
