@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { minutesOfDay } from '@/lib/datetime'
 import { ROOM_TYPES } from '@/features/rooms/labels'
 
-// Mirrors the API's room rules (decisions.md, Phase 2); the server re-checks them.
+// Mirrors the API's room rules; the server re-checks them.
 const MAX_FACILITIES = 30
 const MAX_FACILITY_LENGTH = 60
 

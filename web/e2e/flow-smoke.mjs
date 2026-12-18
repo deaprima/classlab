@@ -1,4 +1,4 @@
-// End-to-end smoke test (docs/tasks.md 7.5): one booking through the real web app, API and database, from
+// End-to-end smoke test: one booking through the real web app, API and database, from
 // request to history. A student requests a lab, the lab head approves it, the student checks in with the
 // room's QR link, checks out with a photo from Chromium's fake camera, and finds it in the history.
 //

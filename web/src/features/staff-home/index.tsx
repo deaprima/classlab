@@ -74,7 +74,7 @@ const COPY: Record<
   },
 }
 
-/** Beranda of every role: the requesters' Dashboard, or the staff overview below (docs/DESIGN.md "Beranda"). */
+/** Beranda of every role: the requesters' Dashboard, or the staff overview below. */
 export function Home() {
   const role = useAuthStore((s) => s.auth.user?.role)
   if (!role) return null

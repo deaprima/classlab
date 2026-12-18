@@ -6,7 +6,7 @@ import {
 } from './api-types'
 
 // API status -> Figma pill style. Statuses the design has no pill for reuse the closest existing
-// style instead of adding colours (docs/tasks.md, C5); the visible text stays the API label.
+// style instead of adding colours; the visible text stays the API label.
 
 export const AVAILABILITY_PILL: Record<AvailabilityStatus, PillStatus> = {
   TERSEDIA: 'Tersedia',

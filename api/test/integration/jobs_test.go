@@ -79,7 +79,7 @@ func TestNoShowJob(t *testing.T) {
 		t.Error("the student was not told once")
 	}
 
-	// A second run does nothing: no second violation, event or notification (BR-13, agent.md 7 #10).
+	// A second run does nothing: no second violation, event or notification (BR-13).
 	events := e.eventCount(id)
 	if res := e.runJobs(r, tue, "08:16:00"); res.NoShows != 0 {
 		t.Errorf("second run: %+v; want nothing", res)

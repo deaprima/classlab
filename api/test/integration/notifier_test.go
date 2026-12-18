@@ -139,7 +139,7 @@ func TestInAppApproversFollowTheRoomTypePolicy(t *testing.T) {
 	}
 }
 
-// A notification written inside a transaction that rolls back never exists (agent.md section 7, #7).
+// A notification written inside a transaction that rolls back never exists.
 func TestInAppRollsBackWithItsTransaction(t *testing.T) {
 	e := newEnv(t)
 	n := notifications.NewNotifier(notifications.InApp{})

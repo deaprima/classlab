@@ -83,7 +83,7 @@ function ReportFormContent({
     defaultValues: EMPTY,
   })
   const [problem, setProblem] = useState<string | null>(null)
-  // Inactive rooms can still be reported (decisions.md, Phase 4); deleted ones are not listed.
+  // Inactive rooms can still be reported; deleted ones are not listed.
   const rooms = useRooms({ per_page: 100 })
 
   const create = useCreateReport({

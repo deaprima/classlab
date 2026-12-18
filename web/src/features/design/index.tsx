@@ -138,7 +138,7 @@ function Section({
   )
 }
 
-/** Development-only catalog of the Phase 6.0 foundation (tokens, components); see docs/DESIGN.md. */
+/** Development-only catalog of the Phase 6.0 foundation (tokens, components). */
 export function DesignCatalog() {
   const [view, setView] = useState('pengajuan')
   const [files, setFiles] = useState<string[]>([])

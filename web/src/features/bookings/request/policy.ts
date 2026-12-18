@@ -90,7 +90,7 @@ export function approverLabel(policy: Pick<RoomTypePolicy, 'approver_roles'>) {
 }
 
 /**
- * The preview under "Ringkasan" (docs/DESIGN.md, Ajukan Ruang): will this go through on its own or
+ * The preview under "Ringkasan": will this go through on its own or
  * wait for a person? It mirrors BR-17 for display only; the server decides on submit.
  */
 export function previewOutcome(input: OutcomeInput): Outcome {

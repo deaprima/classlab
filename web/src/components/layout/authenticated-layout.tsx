@@ -15,7 +15,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   useNotificationStream()
   return (
     <SearchProvider>
-      {/* The desktop sidebar is fixed (DESIGN.md 3.1): controlled open, so neither Ctrl+B nor a cookie left by the old layout can hide it. Mobile uses the drawer. */}
+      {/* The desktop sidebar is fixed: controlled open, so neither Ctrl+B nor a cookie left by the old layout can hide it. Mobile uses the drawer. */}
       <SidebarProvider open onOpenChange={() => {}}>
         <SkipToMain />
         <AppSidebar />

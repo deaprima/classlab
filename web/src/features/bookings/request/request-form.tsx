@@ -68,7 +68,7 @@ type RequestFormProps = {
   onCancel: () => void
 }
 
-/** The content of the request popup (docs/DESIGN.md "Ajukan Ruang"): details, summary and actions. */
+/** The content of the request popup: details, summary and actions. */
 export function RequestForm({
   room,
   initialOccurrences,

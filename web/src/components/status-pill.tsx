@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-/** The ten statuses of the Figma `Status Pill` component (DESIGN.md section 4). */
+/** The ten statuses of the Figma `Status Pill` component. */
 export type PillStatus =
   | 'Tersedia'
   | 'Digunakan'
@@ -14,7 +14,7 @@ export type PillStatus =
   | 'Selesai'
 
 // Approved is green, refused or missed red, waiting yellow (the user's call, overriding the
-// no-green rule of DESIGN.md section 9 for these three); the rest stays ink, outline and orange.
+// design's no-green rule for these three); the rest stays ink, outline and orange.
 const PILL_STYLE: Record<PillStatus, { pill: string; dot: string }> = {
   Tersedia: { pill: 'border border-line bg-surface text-fg', dot: 'bg-fg' },
   Digunakan: { pill: 'bg-inverse text-fg-inverse', dot: 'bg-fg-inverse' },

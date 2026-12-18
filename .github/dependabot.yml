@@ -27,8 +27,8 @@ updates:
       web-minor-and-patch:
         update-types: [minor, patch]
 
-  # GitHub Actions are versioned by major tag (v4, v7), so ignoring majors means they are not bumped
-  # here; review them by hand now and then.
+  # The workflows pin each action to a commit SHA with its release in a comment (# v7.0.1); Dependabot
+  # proposes the SHA of newer minor and patch releases. New majors are reviewed by hand.
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

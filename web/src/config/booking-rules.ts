@@ -2,8 +2,8 @@ import { minutesOfDay, timeFromMinutes } from '@/lib/datetime'
 
 // The time grid the browser works on. Operating hours, durations and the booking horizon are not here:
 // they come from the room type policy (BR-20) and the room's own hours (BR-29), which the API returns
-// and the forms read. openTime and closeTime are only the window of the room-agnostic search on the
-// schedule page, before any room is chosen; the API still decides what a room accepts.
+// and the forms read. openTime and closeTime are only the starting window of the room-agnostic search
+// on the schedule page until the policies load (see searchWindow); the API decides what a room accepts.
 export const bookingRules = {
   /** Fixed by BR-01, not configurable. */
   slotMinutes: 30,

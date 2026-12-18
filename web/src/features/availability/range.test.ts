@@ -1,6 +1,6 @@
 import { slotTimes } from '@/config/booking-rules'
 import { describe, expect, it } from 'vitest'
-import { defaultRange, isValidRange } from './range'
+import { defaultRange, isValidRange, searchWindow } from './range'
 
 describe('defaultRange', () => {
   it('starts at the next half hour, two hours long', () => {
@@ -47,5 +47,21 @@ describe('time helpers', () => {
   it('checks that a range moves forward', () => {
     expect(isValidRange('08:00', '10:00')).toBe(true)
     expect(isValidRange('10:00', '10:00')).toBe(false)
+  })
+})
+
+describe('searchWindow', () => {
+  it('spans the earliest opening and the latest closing it is given', () => {
+    expect(
+      searchWindow([
+        { open_time: '07:00', close_time: '21:00' }, // KELAS
+        { open_time: '07:00', close_time: '22:00' }, // AUDITORIUM
+        { open_time: '06:30', close_time: '17:00' }, // a room with its own hours
+      ])
+    ).toEqual({ open: '06:30', close: '22:00' })
+  })
+
+  it('falls back to the default grid while nothing has loaded', () => {
+    expect(searchWindow([])).toEqual({ open: '07:00', close: '21:00' })
   })
 })

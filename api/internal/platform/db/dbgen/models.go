@@ -951,6 +951,7 @@ type RefreshToken struct {
 	ExpiresAt time.Time          `json:"expires_at"`
 	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
 	CreatedAt time.Time          `json:"created_at"`
+	RotatedAt pgtype.Timestamptz `json:"rotated_at"`
 }
 
 type ReportEvent struct {

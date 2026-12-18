@@ -58,6 +58,11 @@ type Business struct {
 	// ImportsPerMinute is the same for the CSV import routes, which TU and administrators use in bulk (each
 	// import is a preview and an apply). Previews do not count.
 	ImportsPerMinute int
+
+	// LoginFailuresPerIP is how many failed logins one client address may make in 15 minutes, whatever the
+	// accounts tried (password spraying). Successful logins do not count, so a campus behind one NAT address
+	// is not held back by its own users; raise it if many people there mistype at once.
+	LoginFailuresPerIP int
 }
 
 // envReader collects every malformed value so a start-up failure lists all of them at once.
@@ -133,6 +138,8 @@ func loadBusiness(get func(string) string) (Business, error) {
 
 		UploadsPerMinute: r.integer("UPLOAD_RATE_PER_MIN", 10),
 		ImportsPerMinute: r.integer("IMPORT_RATE_PER_MIN", 30),
+
+		LoginFailuresPerIP: r.integer("LOGIN_FAILURES_PER_IP", 100),
 	}
 	if len(r.errs) > 0 {
 		return Business{}, errors.Join(r.errs...)
@@ -186,6 +193,9 @@ func (b Business) validate() error {
 	}
 	if b.UploadsPerMinute < 1 || b.ImportsPerMinute < 1 {
 		bad("UPLOAD_RATE_PER_MIN and IMPORT_RATE_PER_MIN must each be at least 1")
+	}
+	if b.LoginFailuresPerIP < 1 {
+		bad("LOGIN_FAILURES_PER_IP must be at least 1")
 	}
 	if b.LetterRetention < 24*time.Hour || b.PhotoRetention < 24*time.Hour {
 		bad("LETTER_RETENTION_DAYS and PHOTO_RETENTION_DAYS must each be at least 1")

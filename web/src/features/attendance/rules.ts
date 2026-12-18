@@ -36,7 +36,7 @@ export const CONDITION_LABELS: Record<CheckoutCondition, string> = {
   ADA_MASALAH: 'Ada kerusakan',
 }
 
-/** Why a check-in did not go through, in the four cases the Figma frames show (DESIGN.md). */
+/** Why a check-in did not go through, in the four cases the Figma frames show. */
 type CheckInProblem =
   | { kind: 'qr-invalid' }
   | { kind: 'outside-window'; opensAt: string; closesAt: string }
@@ -45,7 +45,7 @@ type CheckInProblem =
   | { kind: 'other'; message: string }
 
 /**
- * `next_window` arrives as two field/message pairs (decisions.md, Phase 5): the person has a later
+ * `next_window` arrives as two field/message pairs: the person has a later
  * booking in this room, so the problem is the time, not the room.
  */
 export function classifyCheckInError(error: unknown): CheckInProblem {

@@ -14,7 +14,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - CI membangun image Docker `api` dan `web` (job `images`), dan gagal bila `toolchain` di `api/go.mod` berbeda dari image `golang` di `api/Dockerfile`.
 - [docs/business-rules.md](docs/business-rules.md): aturan bisnis BR-01 sampai BR-29, status booking, dan konkurensi, yang dirujuk kode dan `.env.example`.
 
+### Keamanan
+- Batas login gagal per alamat pengunjung (`LOGIN_FAILURES_PER_IP`, bawaan 100 per 15 menit) untuk akun apa pun, melawan password spraying; login yang berhasil tidak dihitung.
+- GitHub Actions dipin ke SHA commit rilisnya.
+
 ### Diperbaiki
+- Sesi tidak lagi berakhir bila respons refresh hilang karena koneksi putus: token yang baru dirotasi diterima sekali lagi dalam 30 detik (migrasi `000010`, kolom `refresh_tokens.rotated_at`), dan klien mencoba ulang sekali; hanya 401 yang mengakhiri sesi.
+- Pencarian di halaman Jadwal mencakup jam semua tipe ruang dan jam khusus ruang (misalnya Auditorium sampai 22:00), bukan 07:00–21:00 tetap.
+- Decode foto dibatasi 2 sekaligus per proses (503 `SERVICE_BUSY` bila antrean lebih dari 15 detik), dan container API produksi diberi `mem_limit` serta `GOMEMLIMIT`, agar unggahan serentak tidak membuat API kehabisan memori.
 - Skrip `backup.sh`, `restore.sh`, dan `restore-test.sh` kini executable; sebelumnya `./backup.sh` dan cron gagal dengan `permission denied` setelah `git clone`.
 
 ### Diubah
@@ -23,6 +30,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - `backup.sh` dan `restore.sh` memakai `alpine:3.24.4`, sama dengan image API.
 - Frontend: variabel `VITE_OPERATING_HOURS_*` dan `VITE_BOOKING_*` dihapus; jam, durasi, dan batas hari sudah dibaca dari kebijakan tipe ruang.
 - Sisa template shadcn-admin di `web/` dihapus (`.github/`, `CHANGELOG.md`, `netlify.toml`, `cz.yaml`), README frontend ditulis ulang, paket bernama `classlab-web`. `web/LICENSE` tetap ada sebagai atribusi MIT.
+- Komentar kode tidak lagi merujuk dokumen kerja lokal yang tidak ada di repo.
 - Test integrasi backend dipindah dari `api/internal/app` ke `api/test/integration`.
 - README, SECURITY, CONTRIBUTING, dan CODE_OF_CONDUCT ditulis ulang dengan bahasa yang lebih profesional.
 

@@ -532,7 +532,7 @@ func TestBookingByARoleOutsideTheTypesRequesterRoles(t *testing.T) {
 }
 
 // Within a type the first decision wins, and a decision by someone outside the type's approvers is refused
-// without touching the booking, whatever its state (BR-10, agent.md section 7.3).
+// without touching the booking, whatever its state (BR-10).
 func TestOnlyTheTypesApproversDecideBookings(t *testing.T) {
 	e := newEnv(t)
 	tokens := map[string]string{"TU": e.tuToken(), "KALAB": e.kalabToken(), "ADMIN": e.adminToken()}
@@ -638,7 +638,7 @@ func TestBookingAndReportListsFollowRoomTypeAuthority(t *testing.T) {
 	}
 }
 
-// TU may manage student accounts only; the role stays with ADMIN (BR-24, agent.md section 7.3).
+// TU may manage student accounts only; the role stays with ADMIN (BR-24).
 func TestTUManagesOnlyStudentAccounts(t *testing.T) {
 	e := newEnv(t)
 	tu := bearer(e.tuToken())

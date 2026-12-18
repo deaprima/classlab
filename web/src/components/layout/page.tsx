@@ -18,7 +18,7 @@ type PageProps = {
   children: ReactNode
 }
 
-/** DESIGN.md 3.1: Top Bar, then the page header (title and subtitle), then the content. */
+/** Top Bar, then the page header (title and subtitle), then the content. */
 export function Page({
   title,
   barTitle,

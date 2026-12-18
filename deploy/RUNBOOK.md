@@ -58,8 +58,12 @@ Pesannya menyebut nama variabel yang salah.
 Caddy tidak bisa menjangkau API: `dc ps api`, `dc logs api`. Mulai ulang hanya API: `dc restart api`.
 
 **Pengguna mendapat 429 saat login.**
-Batas percobaan login berlaku per alamat pengunjung. Itu perilaku normal setelah banyak salah password;
-tunggu sesuai header `Retry-After`. Jika **banyak pengguna berbeda** terkena sekaligus, curigai alamat yang
+Ada dua batas, keduanya per 15 menit: 5 percobaan per pasangan akun dan alamat pengunjung, dan
+`LOGIN_FAILURES_PER_IP` (bawaan 100) login **gagal** per alamat untuk akun apa pun (login yang berhasil tidak
+dihitung). Itu perilaku normal setelah banyak salah password; tunggu sesuai header `Retry-After`. Log
+`login rate limited for the address` berarti batas per alamat yang kena. Jika satu kampus keluar lewat satu
+alamat NAT dan batas itu sering tercapai pada jam sibuk, naikkan `LOGIN_FAILURES_PER_IP` di `.env` lalu
+`dc up -d api`. Jika **banyak pengguna berbeda** terkena sekaligus, curigai alamat yang
 terbaca salah (semua tampak dari satu alamat): lihat `remote_addr` di log API. Isinya harus alamat pengunjung,
 bukan alamat internal Docker (`172.x`). Jika yang tampil alamat internal, periksa `header_up X-Real-IP` di
 `Caddyfile` dan `TRUSTED_PROXIES` di `docker-compose.prod.yml`.

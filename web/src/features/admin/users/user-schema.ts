@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// The API's account rules (decisions.md, Phase 1); the server re-checks them.
+// The API's account rules; the server re-checks them.
 const ROLES = ['MAHASISWA', 'ORGANISASI', 'TU', 'KALAB', 'OB', 'ADMIN'] as const
 
 const name = z

@@ -180,7 +180,7 @@ export function useEditBooking(options: {
  * One Idempotency-Key per distinct request body: resubmitting the same booking (double click, retry
  * after a timeout) reuses the key so the server returns the original booking instead of a second
  * one or a false 409; editing the form gets a new key, since the API rejects a reused key with a
- * different body (decisions.md, Phase 3).
+ * different body.
  */
 export function useIdempotencyKey() {
   const last = useRef<{ payload: string; key: string } | null>(null)

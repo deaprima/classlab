@@ -180,7 +180,7 @@ func TestCheckOutWithAProblemFilesAReport(t *testing.T) {
 	}
 }
 
-// The booking, its history, the photo, the report and the notification succeed or fail together (agent.md 7, #9).
+// The booking, its history, the photo, the report and the notification succeed or fail together.
 func TestCheckOutIsAtomic(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()

@@ -217,6 +217,24 @@ describe('Schedule (Jadwal Ruang)', () => {
       .not.toBeInTheDocument()
   })
 
+  it('offers the search until the latest closing of the room types on offer', async () => {
+    POLICIES.push(
+      policy({ type: 'AUDITORIUM', label: 'Auditorium', close_time: '22:00' })
+    )
+    try {
+      const screen = await renderPage()
+      await expect
+        .element(screen.getByText('2 dari 3 ruang kelas kosong'))
+        .toBeVisible()
+      await userEvent.click(screen.getByLabelText('Selesai'))
+      await expect
+        .element(screen.getByRole('option', { name: '22:00' }))
+        .toBeVisible()
+    } finally {
+      POLICIES.pop()
+    }
+  })
+
   it('switches to the lab group', async () => {
     const screen = await renderPage()
     await expect

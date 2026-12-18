@@ -107,7 +107,9 @@ paths:
       summary: Rotasi refresh token dan dapatkan access token baru
       description: >
         Membaca cookie `refresh_token` dan menggantinya dengan yang baru. Memakai ulang token lama
-        mencabut seluruh keluarga token (family_id) dan mengembalikan 401.
+        mencabut seluruh keluarga token (family_id) dan mengembalikan 401, kecuali dalam 30 detik setelah
+        token itu dirotasi dan sesinya belum diakhiri (logout, ganti password): token dirotasi lagi, untuk
+        klien yang tidak menerima respons rotasi sebelumnya karena koneksi putus.
       responses:
         '200':
           description: Token berhasil diperbarui

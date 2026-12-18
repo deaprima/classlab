@@ -14,7 +14,7 @@ const MIN_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 30_000
 
 /**
- * Keeps one live notification stream open while signed in (decisions.md, Phase 4). It reads the SSE
+ * Keeps one live notification stream open while signed in. It reads the SSE
  * response with fetch, because EventSource cannot send the bearer token. The server closes the
  * stream before the token expires, so reconnecting usually hits 401 once and refreshes. While the
  * stream is down, `connected` is false and the notification queries fall back to polling.

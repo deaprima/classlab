@@ -118,7 +118,31 @@ func (s *Service) PreparePhoto(data []byte, field string) (Prepared, error) {
 	return s.prepareImage(dbgen.AttachmentKindPHOTO, data, field, "Foto harus berformat JPG, PNG, atau WebP.")
 }
 
+// maxConcurrentDecodes bounds how many uploaded pictures this process decodes at once. A picture at the
+// pixel limit (maxDecodePixels) needs 60 to 160 MB while it is decoded, and the per-user upload limit does
+// nothing against many people sending photos together, as at the end of a class when every group checks
+// out. Two at a time keeps that peak to a few hundred MB; the rest wait their turn.
+const maxConcurrentDecodes = 2
+
+var (
+	decodeSlots = make(chan struct{}, maxConcurrentDecodes)
+	// decodeWait is how long an upload waits for a slot before it is turned away; a var so tests can shorten it.
+	decodeWait = 15 * time.Second
+
+	errDecodeBusy = httpx.NewCustomError(http.StatusServiceUnavailable, "SERVICE_BUSY",
+		"Server sedang memproses banyak foto. Silakan coba lagi beberapa saat lagi.", nil, httpx.ErrInternal)
+)
+
 func (s *Service) prepareImage(kind dbgen.AttachmentKind, data []byte, field, notImage string) (Prepared, error) {
+	wait := time.NewTimer(decodeWait)
+	defer wait.Stop()
+	select {
+	case decodeSlots <- struct{}{}:
+		defer func() { <-decodeSlots }()
+	case <-wait.C:
+		return Prepared{}, errDecodeBusy
+	}
+
 	jpegBytes, err := processImage(data)
 	switch {
 	case errors.Is(err, ErrNotImage):

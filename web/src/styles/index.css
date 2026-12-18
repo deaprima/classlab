@@ -73,7 +73,7 @@
   padding-inline: 2rem;
 }
 
-/* Text styles from DESIGN.md section 2.4 (Figma styles Display/*, Heading/*, Title/*, Body/*, Label/*). */
+/* Text styles (Figma styles Display/*, Heading/*, Title/*, Body/*, Label/*). */
 @utility type-stat-xl {
   font-size: 40px;
   line-height: 48px;

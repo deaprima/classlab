@@ -4,7 +4,7 @@ import { api } from '@/lib/api-client'
 import { getErrorMessage } from '@/lib/api-error'
 
 /**
- * The letter is behind the bearer token (decisions.md, Phase 3), so a plain link cannot open it:
+ * The letter is behind the bearer token, so a plain link cannot open it:
  * it is fetched as a blob and saved from an object URL that is revoked right after.
  */
 export function useDownloadLetter() {

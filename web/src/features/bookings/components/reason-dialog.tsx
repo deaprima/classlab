@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/form'
 import { Textarea } from '@/components/ui/textarea'
 
-// BR-04 and the API's limits (decisions.md, Phase 3).
+// BR-04 and the API's limits.
 const REASON_MIN = 5
 const REASON_MAX = 500
 
