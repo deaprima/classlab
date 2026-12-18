@@ -25,7 +25,7 @@ type Message struct {
 // code that decides who is told what.
 //
 // Both methods run inside the caller's transaction (q is bound to it). The in-app medium writes rows
-// there, so a notification commits or rolls back with the change that caused it (agent.md section 7, #7).
+// there, so a notification commits or rolls back with the change that caused it.
 // A medium that reaches outside the database must not send from here, because the transaction can still
 // roll back; it should record the message for sending after commit.
 type Medium interface {

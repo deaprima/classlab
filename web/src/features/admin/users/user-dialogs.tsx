@@ -139,7 +139,7 @@ function CreateUserContent({
   const submit = form.handleSubmit((v) => {
     setProblem(null)
     if (!orgUnitId) return
-    // MVP has one unit; new accounts belong to the admin's own (decisions.md, Phase 5).
+    // MVP has one unit; new accounts belong to the admin's own.
     create.mutate({
       org_unit_id: orgUnitId,
       identifier: v.identifier.trim(),
@@ -266,7 +266,7 @@ function EditUserContent({
     setProblem(null)
     update.mutate({
       id: user.id,
-      // Own role and status are not sent: the API refuses to change them (decisions.md, Phase 1).
+      // Own role and status are not sent: the API refuses to change them.
       body: {
         name: v.name.trim(),
         // An empty email is left out: the API cannot clear an address.

@@ -1,5 +1,5 @@
 /*
- * Design tokens from docs/DESIGN.md section 2 (Figma collections Color, Spacing, Radius).
+ * Design tokens (Figma collections Color, Spacing, Radius).
  * Components bind to the semantic names below, never to raw hex. The shadcn variables
  * (--background, --primary, ...) are aliases of the same tokens so components/ui follow the theme.
  */
@@ -71,7 +71,7 @@
   --muted-foreground: var(--text-secondary);
   --accent: var(--bg-subtle);
   --accent-foreground: var(--text-primary);
-  /* DESIGN.md section 9: no red buttons. Red is only the error text/border colour. */
+  /* Design rule: no red buttons. Red is only the error text/border colour. */
   --destructive: var(--text-error);
   --border: var(--border-default);
   --input: var(--border-strong);

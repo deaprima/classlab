@@ -40,6 +40,22 @@ func (l *Limiter) Allow(key string) (retryAfter time.Duration, ok bool) {
 	return 0, true
 }
 
+// Release gives back the most recent attempt for a key. A limiter that should count only failures counts
+// every attempt up front, like Allow, so parallel requests cannot all pass a counter that has not caught up,
+// and releases the attempts that turned out fine.
+func (l *Limiter) Release(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	list := l.attempts[key]
+	switch len(list) {
+	case 0:
+	case 1:
+		delete(l.attempts, key)
+	default:
+		l.attempts[key] = list[:len(list)-1]
+	}
+}
+
 // Reset forgets earlier attempts for a key, e.g. after a successful login.
 func (l *Limiter) Reset(key string) {
 	l.mu.Lock()

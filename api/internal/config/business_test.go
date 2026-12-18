@@ -44,6 +44,7 @@ func TestBusinessDefaultsMatchBrief(t *testing.T) {
 		MaxUploadBytes:       5 * megabyte,
 		UploadsPerMinute:     10,
 		ImportsPerMinute:     30,
+		LoginFailuresPerIP:   100,
 	}
 	if got != want {
 		t.Errorf("defaults = %+v\nwant       %+v", got, want)

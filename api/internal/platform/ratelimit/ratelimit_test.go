@@ -85,3 +85,24 @@ func TestLimiterSweepsIdleKeys(t *testing.T) {
 		t.Fatalf("expected idle keys to be swept, %d keys remain", n)
 	}
 }
+
+// Release gives back the most recent attempt, so a limiter that should only count failures can count every
+// attempt up front (parallel requests cannot slip past it) and refund the ones that succeeded.
+func TestReleaseRefundsTheLatestAttempt(t *testing.T) {
+	clk := clock.NewMockClock(epoch)
+	l := New(2, time.Minute, clk)
+
+	for i := 0; i < 5; i++ {
+		if _, ok := l.Allow("ip|1.1.1.1"); !ok {
+			t.Fatalf("attempt %d blocked although every earlier one was released", i)
+		}
+		l.Release("ip|1.1.1.1")
+	}
+	l.Allow("ip|1.1.1.1")
+	l.Allow("ip|1.1.1.1")
+	if _, ok := l.Allow("ip|1.1.1.1"); ok {
+		t.Fatal("third unreleased attempt allowed")
+	}
+	// Releasing a key with nothing recorded is harmless.
+	l.Release("unknown")
+}

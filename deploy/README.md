@@ -135,7 +135,8 @@ setiap kali skema berubah besar.
 
 Caddy mengisi header `X-Real-IP` dengan alamat pengunjung, dan API hanya mempercayainya dari rentang
 `TRUSTED_PROXIES` (sudah diisi di `docker-compose.prod.yml`). Tanpa ini semua pengunjung tampak berasal dari
-satu alamat (Caddy), sehingga batas percobaan login dipakai bersama. Alamat ini dipakai untuk batas login,
+satu alamat (Caddy), sehingga batas percobaan login dipakai bersama; batas login gagal per alamat
+(`LOGIN_FAILURES_PER_IP`) lalu berlaku untuk semua orang sekaligus. Alamat ini dipakai untuk batas login,
 log audit, dan log permintaan.
 
 Kalau nanti memakai Cloudflare, Caddy harus diberi tahu rentang IP Cloudflare (`trusted_proxies` dan

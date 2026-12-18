@@ -27,7 +27,7 @@ Dipakai sebelum go-live pertama dan sebelum setiap rilis. Pemasangan ada di [REA
 - [ ] Peringatan disk hampir penuh (unggahan dan volume Docker tumbuh).
 
 **Uji di perangkat nyata**
-- [ ] iOS/Safari dan Android/Chrome tercatat di [docs/camera-manual-test.md](../docs/camera-manual-test.md) dan [docs/responsive-checklist.md](../docs/responsive-checklist.md).
+- [ ] iOS/Safari dan Android/Chrome tercatat di catatan uji kamera dan checklist responsif tim (dokumen internal, tidak ada di repo).
 - [ ] Satu alur penuh di production: ajukan, approve, check-in (scanner **dan** kamera ponsel), check-out dengan foto, riwayat.
 
 ## B. Setiap rilis

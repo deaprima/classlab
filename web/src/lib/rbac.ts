@@ -11,8 +11,8 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'Admin',
 }
 
-// Who may open which page (brief.md 3 and 7.2). The server enforces the same rules; this only shapes
-// navigation. OB has no booking list because GET /bookings answers 403 for OB (decisions.md, Phase 3).
+// Who may open which page. The server enforces the same rules; this only shapes
+// navigation. OB has no booking list because GET /bookings answers 403 for OB.
 export const ACCESS = {
   createBooking: ['MAHASISWA', 'ORGANISASI'],
   viewBookings: ['MAHASISWA', 'ORGANISASI', 'TU', 'KALAB', 'ADMIN'],

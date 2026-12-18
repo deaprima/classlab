@@ -3,7 +3,7 @@
 # bump them on purpose, see "Memperbarui versi image" in deploy/RUNBOOK.md.
 
 # ---- build: static binaries, no CGO, so the runtime image needs nothing but CA certificates ----
-FROM golang:1.26.11-alpine AS build
+FROM golang:1.27.5-alpine AS build
 # The release version shown by /health; the deploy passes it with `--build-arg VERSION=v0.1.0`.
 ARG VERSION=dev
 WORKDIR /src
@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
  && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/createadmin ./cmd/createadmin
 
 # ---- runtime ----
-FROM alpine:3.21.9
+FROM alpine:3.24.4
 RUN apk add --no-cache ca-certificates \
  && addgroup -S app && adduser -S -G app -u 10001 app \
  && mkdir -p /data/uploads && chown -R app:app /data

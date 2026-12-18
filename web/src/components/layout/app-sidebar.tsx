@@ -24,7 +24,7 @@ import { useUnreadCount } from '@/features/notifications/api'
 import { navGroupsForRole } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 
-/** DESIGN.md 3.1: a fixed 240 px sidebar with MENU and AKUN sections; a drawer on mobile. */
+/** A fixed 240 px sidebar with MENU and AKUN sections; a drawer on mobile. */
 export function AppSidebar() {
   const role = useAuthStore((state) => state.auth.user?.role)
   const unread = useUnreadCount().data ?? 0

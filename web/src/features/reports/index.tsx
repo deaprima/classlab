@@ -34,7 +34,7 @@ import { ReportFormDialog } from './components/report-form-dialog'
 const route = getRouteApi('/_authenticated/reports/')
 const ALL = 'ALL'
 const PER_PAGE = 10
-// Who sees every report rather than only their own (brief.md 6.2).
+// Who sees every report rather than only their own.
 const SEES_ALL = ['TU', 'KALAB', 'ADMIN'] as const
 
 type Tab = ReportStatus | typeof ALL

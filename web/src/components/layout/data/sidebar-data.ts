@@ -16,7 +16,7 @@ import {
 import { type UserRole } from '@/lib/api-types'
 import { type NavItem } from '../types'
 
-// The sidebar menu of each role, in order (docs/DESIGN.md section 5; at most 7 items). An item
+// The sidebar menu of each role, in order (at most 7 items). An item
 // whose page does not exist yet has no `url`: it is part of the design but stays out of the UI
 // until its route lands (Phase 6.2/6.3), so no link ever leads nowhere.
 type MenuItem = Omit<NavItem, 'items' | 'roles'> & { url?: string }

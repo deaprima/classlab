@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { minutesOfDay } from '@/lib/datetime'
 
-// BR-09 and the API's schedule rules (decisions.md, Phase 2): one WIB day per session, weekly
+// BR-09 and the API's schedule rules: one WIB day per session, weekly
 // repeats up to 26 sessions with `until` inclusive.
 export const MAX_SESSIONS = 26
 const TITLE_MAX = 200

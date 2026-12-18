@@ -153,7 +153,7 @@ export function RoomForm({
         },
       })
     } else if (orgUnitId) {
-      // MVP has one unit; new rooms belong to the admin's own (decisions.md, Phase 5).
+      // MVP has one unit; new rooms belong to the admin's own.
       create.mutate({
         ...common,
         ...hours,

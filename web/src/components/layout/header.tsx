@@ -8,7 +8,7 @@ type HeaderProps = React.HTMLAttributes<HTMLElement> & {
 }
 
 /**
- * Top Bar (docs/DESIGN.md 3.1), 72 px high. On desktop it is a separate bordered card inset from the
+ * Top Bar, 72 px high. On desktop it is a separate bordered card inset from the
  * sidebar (20 px above, 24 px at the sides); on mobile it is a full-width bar flush with the screen
  * edges. When fixed it sticks to the top and, once the page has scrolled, casts a shadow so it does
  * not blend into the content passing under it. The sidebar trigger only shows on mobile.

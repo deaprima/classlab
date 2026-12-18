@@ -371,7 +371,7 @@ func TestBookingIdempotency(t *testing.T) {
 	}
 }
 
-// The mandatory concurrency test (agent.md section 7.1): 20 requests for one slot, exactly one wins.
+// The concurrency test of docs/business-rules.md section 4.4: 20 requests for one slot, exactly one wins.
 func TestConcurrentBookingsForSameSlot(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()

@@ -59,7 +59,8 @@ func NewRouter(ctx context.Context, cfg *config.Config, pool *db.Pool, log *slog
 	})
 	tokens := auth.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessExpiry, clk)
 	limiter := auth.NewLoginLimiter(loginMaxAttempts, loginWindow, clk)
-	authSvc := auth.NewService(pool, usersSvc, hasher, tokens, limiter, clk, cfg.RefreshTokenExpiry, log)
+	perIP := auth.NewLoginLimiter(cfg.Business.LoginFailuresPerIP, loginWindow, clk)
+	authSvc := auth.NewService(pool, usersSvc, hasher, tokens, limiter, perIP, clk, cfg.RefreshTokenExpiry, log)
 
 	authenticate := httpx.Authenticate(authSvc)
 

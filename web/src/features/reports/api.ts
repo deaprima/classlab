@@ -35,7 +35,7 @@ export function useReport(id: string | undefined) {
 }
 
 /**
- * The photo lives outside the webroot and needs the bearer token (decisions.md, Phase 4), so an
+ * The photo lives outside the webroot and needs the bearer token, so an
  * <img src> cannot load it directly. It is fetched as a blob and shown as a data URL.
  */
 export function useReportPhoto(

@@ -18,7 +18,7 @@ type PageProps = {
   children: ReactNode
 }
 
-/** DESIGN.md 3.1: Top Bar, then the page header (title and subtitle), then the content. */
+/** Top Bar, then the page header (title and subtitle), then the content. */
 export function Page({
   title,
   barTitle,
@@ -60,7 +60,7 @@ export function Page({
               <p className='type-body text-fg-secondary'>{description}</p>
             )}
           </div>
-          {aside && <div className='shrink-0'>{aside}</div>}
+          {aside && <div className='max-w-full shrink-0'>{aside}</div>}
           {actions && (
             <div
               data-slot='page-actions'

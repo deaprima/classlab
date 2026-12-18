@@ -19,8 +19,8 @@ export const authClient = axios.create({
 })
 
 // The refresh cookie is rotated on every use and replaying an old one revokes the whole session family
-// (decisions.md, Phase 1). Refreshes must therefore never overlap: callers in this tab share one
-// request, and a Web Lock makes other tabs wait so each refresh sends the newest cookie.
+// (Refresh in api/internal/auth/service.go). Refreshes must therefore never overlap: callers in this tab
+// share one request, and a Web Lock makes other tabs wait so each refresh sends the newest cookie.
 const REFRESH_LOCK = 'classlab-auth-refresh'
 let refreshInFlight: Promise<string> | null = null
 
@@ -31,10 +31,31 @@ export function refreshAccessToken(): Promise<string> {
   return refreshInFlight
 }
 
+// The server may rotate the cookie and then lose the answer on a bad connection, leaving this browser with
+// the old cookie. It accepts that cookie once more for a short grace after the rotation, so one quick retry
+// keeps the session instead of being taken for a stolen token later.
+const REFRESH_RETRY_DELAY_MS = 500
+
 async function requestNewAccessToken(): Promise<string> {
-  const { data } = await authClient.post<RefreshResponse>('/auth/refresh')
+  let data: RefreshResponse
+  try {
+    ;({ data } = await authClient.post<RefreshResponse>('/auth/refresh'))
+  } catch (error) {
+    if (!isConnectionError(error)) throw error
+    await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS))
+    ;({ data } = await authClient.post<RefreshResponse>('/auth/refresh'))
+  }
   useAuthStore.getState().auth.setAccessToken(data.access_token)
   return data.access_token
+}
+
+/** No answer arrived (offline, dropped, timed out), as opposed to an answer saying no. */
+function isConnectionError(error: unknown): boolean {
+  return (
+    error instanceof AxiosError &&
+    !error.response &&
+    error.code !== AxiosError.ERR_CANCELED
+  )
 }
 
 function runExclusive<T>(fn: () => Promise<T>): Promise<T> {
@@ -72,8 +93,15 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
 
   try {
     await refreshAccessToken()
-  } catch (_refreshError) {
-    onSessionExpired()
+  } catch (refreshError) {
+    // Only a refused refresh ends the session. A dropped connection or a server error leaves it in place,
+    // and the next request tries again.
+    if (
+      refreshError instanceof AxiosError &&
+      refreshError.response?.status === 401
+    ) {
+      onSessionExpired()
+    }
     throw error
   }
   // The request interceptor attaches the new token.

@@ -39,7 +39,11 @@ import { Page } from '@/components/layout/page'
 import { SegmentedControl } from '@/components/segmented-control'
 import { StatusPill } from '@/components/status-pill'
 import { useAvailability } from '@/features/availability/api'
-import { defaultRange, isValidRange } from '@/features/availability/range'
+import {
+  defaultRange,
+  isValidRange,
+  searchWindow,
+} from '@/features/availability/range'
 import {
   availableGroups,
   groupOf,
@@ -111,7 +115,14 @@ export function Schedule() {
       replace: true,
     })
 
-  const times = slotTimes()
+  // The search covers every hour any room on offer can be booked (Auditorium until 22:00, a room's own
+  // longer hours), and always the range already chosen, so a range from the link stays selectable.
+  const searchHours = searchWindow([
+    ...policies,
+    ...(availability.data ?? []).map((r) => r.operating_hours),
+    { open_time: start, close_time: end },
+  ])
+  const times = slotTimes(searchHours.open, searchHours.close)
 
   // The slots picked belong to one room: choosing another room starts over.
   const [picked, setPicked] = useState<{ roomId: string; ranges: Ranges }>({

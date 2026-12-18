@@ -1,8 +1,8 @@
-// Responsive smoke test (docs/tasks.md 6.5.1): every student page, every staff page (as ADMIN, who
+// Responsive smoke test: every student page, every staff page (as ADMIN, who
 // can open them all) and the home of each staff role, at four viewports, must not scroll sideways
 // (`scrollWidth <= innerWidth`) and must not crash. The API is mocked in the browser, so no backend
 // is needed. Run with `pnpm smoke:responsive`; set SMOKE_SHOTS=<dir> to keep a screenshot of each
-// page and viewport. This does not replace the real-device checklist (docs/responsive-checklist.md).
+// page and viewport. This does not replace the real-device checklist (kept by the team outside the repository).
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'

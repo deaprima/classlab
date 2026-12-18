@@ -31,22 +31,26 @@ var errSessionExpired = httpx.NewCustomError(http.StatusUnauthorized, "UNAUTHENT
 	"Sesi tidak valid atau telah berakhir. Silakan login kembali.", nil, httpx.ErrUnauthenticated)
 
 type Service struct {
-	pool       *db.Pool
-	q          *dbgen.Queries
-	users      *users.Service
-	hasher     *password.Hasher
-	tokens     *TokenIssuer
-	limiter    *LoginLimiter
+	pool    *db.Pool
+	q       *dbgen.Queries
+	users   *users.Service
+	hasher  *password.Hasher
+	tokens  *TokenIssuer
+	limiter *LoginLimiter
+	// perIP counts failed logins per client address, across every identifier tried from it.
+	perIP      *LoginLimiter
 	clock      clock.Clock
 	refreshTTL time.Duration
 	log        *slog.Logger
 }
 
+// limiter budgets attempts per (identifier, address) and is cleared by a successful login; perIP budgets
+// failed logins per address whatever the identifier, against one address guessing across many accounts.
 func NewService(pool *db.Pool, usersSvc *users.Service, hasher *password.Hasher, tokens *TokenIssuer,
-	limiter *LoginLimiter, clk clock.Clock, refreshTTL time.Duration, log *slog.Logger) *Service {
+	limiter, perIP *LoginLimiter, clk clock.Clock, refreshTTL time.Duration, log *slog.Logger) *Service {
 	return &Service{
 		pool: pool, q: dbgen.New(pool), users: usersSvc, hasher: hasher, tokens: tokens,
-		limiter: limiter, clock: clk, refreshTTL: refreshTTL, log: log,
+		limiter: limiter, perIP: perIP, clock: clk, refreshTTL: refreshTTL, log: log,
 	}
 }
 
@@ -103,6 +107,12 @@ func (s *Service) Login(ctx context.Context, identifier, plainPassword, clientIP
 		s.log.WarnContext(ctx, "login rate limited", slog.String("identifier_ref", identifierRef(identifier)))
 		return nil, &RateLimitedError{RetryAfter: retryAfter}
 	}
+	// Counted now and given back on success (see ratelimit.Limiter.Release), so only failures stay counted.
+	ipKey := "ip|" + clientIP
+	if retryAfter, ok := s.perIP.Allow(ipKey); !ok {
+		s.log.WarnContext(ctx, "login rate limited for the address", slog.String("identifier_ref", identifierRef(identifier)))
+		return nil, &RateLimitedError{RetryAfter: retryAfter}
+	}
 
 	u, err := s.q.GetUserForLogin(ctx, identifier)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -128,6 +138,7 @@ func (s *Service) Login(ctx context.Context, identifier, plainPassword, clientIP
 	}
 
 	s.limiter.Reset(limitKey)
+	s.perIP.Release(ipKey)
 
 	raw, hash, err := newRefreshToken()
 	if err != nil {
@@ -157,8 +168,15 @@ func (s *Service) Login(ctx context.Context, identifier, plainPassword, clientIP
 	}, nil
 }
 
+// refreshReuseGrace is how long after its rotation a refresh token may be presented once more. On a bad
+// connection the response carrying the new cookie can be lost after the server rotated; the browser then
+// still holds the old token, and without this its next refresh would look like theft and end the session.
+const refreshReuseGrace = 30 * time.Second
+
 // Refresh rotates the refresh token. Presenting a token that was already rotated or revoked means
 // it may have been stolen, so the whole family (every token descended from one login) is revoked.
+// The exception is a token rotated less than refreshReuseGrace ago whose family is still alive (no logout,
+// password change or reuse detection since): it rotates again, and the successor it got before is retired.
 func (s *Service) Refresh(ctx context.Context, rawToken string) (*Session, error) {
 	if rawToken == "" {
 		return nil, errSessionExpired
@@ -196,7 +214,13 @@ func (s *Service) Refresh(ctx context.Context, rawToken string) (*Session, error
 		}
 
 		if tok.RevokedAt.Valid {
-			return revokeFamily("reuse_detected")
+			graced, err := s.withinReuseGrace(ctx, q, tok.FamilyID, tok.RotatedAt, now)
+			if err != nil {
+				return err
+			}
+			if !graced {
+				return revokeFamily("reuse_detected")
+			}
 		}
 		if !now.Before(tok.ExpiresAt) {
 			return revokeFamily("expired")
@@ -209,8 +233,8 @@ func (s *Service) Refresh(ctx context.Context, rawToken string) (*Session, error
 			return revokeFamily("inactive_user")
 		}
 
-		if err := q.RevokeRefreshToken(ctx, dbgen.RevokeRefreshTokenParams{ID: tok.ID, RevokedAt: revokedAt}); err != nil {
-			return fmt.Errorf("revoking rotated token: %w", err)
+		if err := q.RotateRefreshTokenFamily(ctx, dbgen.RotateRefreshTokenFamilyParams{FamilyID: tok.FamilyID, RotatedAt: revokedAt}); err != nil {
+			return fmt.Errorf("retiring rotated tokens: %w", err)
 		}
 		expiresAt = now.Add(s.refreshTTL)
 		if err := q.CreateRefreshToken(ctx, dbgen.CreateRefreshTokenParams{
@@ -242,6 +266,23 @@ func (s *Service) Refresh(ctx context.Context, rawToken string) (*Session, error
 		RefreshToken:     newRaw,
 		RefreshExpiresAt: expiresAt,
 	}, nil
+}
+
+// withinReuseGrace reports whether an already revoked token may still be refreshed: it was replaced by a
+// rotation (not revoked), recently, and its family still has a live token. A family with no live token was
+// ended on purpose (logout, password change, reuse detection) and must stay ended.
+func (s *Service) withinReuseGrace(ctx context.Context, q *dbgen.Queries, family uuid.UUID, rotatedAt pgtype.Timestamptz, now time.Time) (bool, error) {
+	if !rotatedAt.Valid || now.Sub(rotatedAt.Time) > refreshReuseGrace {
+		return false, nil
+	}
+	live, err := q.FamilyHasLiveRefreshToken(ctx, dbgen.FamilyHasLiveRefreshTokenParams{FamilyID: family, ExpiresAt: now})
+	if err != nil {
+		return false, fmt.Errorf("checking refresh token family: %w", err)
+	}
+	if live {
+		s.log.InfoContext(ctx, "refresh token reused inside the grace period", slog.String("family_id", family.String()))
+	}
+	return live, nil
 }
 
 // Logout revokes the whole family of the presented refresh token, if it belongs to the caller.

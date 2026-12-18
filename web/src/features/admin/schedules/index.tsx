@@ -57,7 +57,7 @@ const route = getRouteApi('/_authenticated/admin/schedules')
 
 /**
  * The API has no schedule list endpoint; a room's week is read from its timeline
- * (`/rooms/{id}/schedule`), whose SCHEDULE items carry the schedule id (decisions.md, Phase 5).
+ * (`/rooms/{id}/schedule`), whose SCHEDULE items carry the schedule id.
  */
 export function AdminSchedules() {
   const canImport = useHasRole(ACCESS.manageImports)

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { type ReportStatus } from '@/lib/api-types'
 
-// API limits (brief.md 8, decisions.md Phase 4). The server checks the real file type by its bytes;
+// API limits. The server checks the real file type by its bytes;
 // these checks only spare the user a slow upload that would be refused.
 export const DESCRIPTION_MAX = 2000
 export const NOTE_MAX = 500

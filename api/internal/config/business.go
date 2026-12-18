@@ -9,9 +9,9 @@ import (
 
 const megabyte = 1 << 20
 
-// Business holds the tunable numbers behind BR-11 to BR-28. Unlike the older settings in Config, a
-// malformed value stops the server at start instead of silently falling back to the default, because
-// a typo here would quietly change who may book, who is blocked, or when a booking expires.
+// Business holds the tunable numbers behind BR-11 to BR-28. As with every setting in Config, a malformed
+// value stops the server at start instead of silently falling back to the default, because a typo here
+// would quietly change who may book, who is blocked, or when a booking expires.
 type Business struct {
 	PendingTTL time.Duration // BR-22: how long a booking may wait for a decision
 	EditCutoff time.Duration // BR-26: edits close this long before start_at
@@ -58,6 +58,11 @@ type Business struct {
 	// ImportsPerMinute is the same for the CSV import routes, which TU and administrators use in bulk (each
 	// import is a preview and an apply). Previews do not count.
 	ImportsPerMinute int
+
+	// LoginFailuresPerIP is how many failed logins one client address may make in 15 minutes, whatever the
+	// accounts tried (password spraying). Successful logins do not count, so a campus behind one NAT address
+	// is not held back by its own users; raise it if many people there mistype at once.
+	LoginFailuresPerIP int
 }
 
 // envReader collects every malformed value so a start-up failure lists all of them at once.
@@ -87,7 +92,7 @@ func (r *envReader) bytes(key string, defMB int) int64 {
 	return int64(r.integer(key, defMB)) * megabyte
 }
 
-// loadBusiness reads the BR-11 to BR-28 settings; the defaults are the values in brief.md section 4.3.
+// loadBusiness reads the BR-11 to BR-28 settings; the defaults are the values in docs/business-rules.md section 4.3.
 func loadBusiness(get func(string) string) (Business, error) {
 	r := envReader{get: get}
 	b := Business{
@@ -133,6 +138,8 @@ func loadBusiness(get func(string) string) (Business, error) {
 
 		UploadsPerMinute: r.integer("UPLOAD_RATE_PER_MIN", 10),
 		ImportsPerMinute: r.integer("IMPORT_RATE_PER_MIN", 30),
+
+		LoginFailuresPerIP: r.integer("LOGIN_FAILURES_PER_IP", 100),
 	}
 	if len(r.errs) > 0 {
 		return Business{}, errors.Join(r.errs...)
@@ -186,6 +193,9 @@ func (b Business) validate() error {
 	}
 	if b.UploadsPerMinute < 1 || b.ImportsPerMinute < 1 {
 		bad("UPLOAD_RATE_PER_MIN and IMPORT_RATE_PER_MIN must each be at least 1")
+	}
+	if b.LoginFailuresPerIP < 1 {
+		bad("LOGIN_FAILURES_PER_IP must be at least 1")
 	}
 	if b.LetterRetention < 24*time.Hour || b.PhotoRetention < 24*time.Hour {
 		bad("LETTER_RETENTION_DAYS and PHOTO_RETENTION_DAYS must each be at least 1")

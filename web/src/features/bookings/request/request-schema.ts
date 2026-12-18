@@ -14,7 +14,7 @@ import {
 } from '@/lib/datetime'
 import { effectiveHours, letterRequired, participantsRequired } from './policy'
 
-// Limits the API enforces beyond the policy (decisions.md, Phase 3 and 5).
+// Limits the API enforces beyond the policy.
 export const PURPOSE_MAX = 200
 export const NOTES_MAX = 1000
 export const LETTER_NUMBER_MAX = 100

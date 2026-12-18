@@ -8,7 +8,11 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"net/http"
 	"testing"
+	"time"
+
+	"classlab/api/internal/httpx"
 )
 
 // jpegWithOrientation encodes a w x h picture whose top-left pixel is red and the rest blue, then inserts
@@ -268,5 +272,40 @@ func TestStoredPathShapeBlocksEscapes(t *testing.T) {
 		if storedPath.MatchString(p) {
 			t.Errorf("%q should be refused", p)
 		}
+	}
+}
+
+// While every decode slot is taken, a new picture waits at most decodeWait and is then turned away with
+// 503 SERVICE_BUSY instead of adding one more full-size bitmap to the server's memory.
+func TestPreparePhotoWaitsForADecodeSlotAndGivesUpWhenBusy(t *testing.T) {
+	saved := decodeWait
+	decodeWait = 20 * time.Millisecond
+	t.Cleanup(func() { decodeWait = saved })
+
+	s := &Service{limits: Limits{MaxLetterBytes: 5 << 20, MaxPhotoBytes: 5 << 20}}
+	photo := jpegWithOrientation(t, 16, 16, 1)
+
+	for range cap(decodeSlots) {
+		decodeSlots <- struct{}{}
+	}
+	_, err := s.PreparePhoto(photo, "photo")
+	var custom *httpx.CustomDomainError
+	if !errors.As(err, &custom) || custom.StatusCode != http.StatusServiceUnavailable || custom.Code != "SERVICE_BUSY" {
+		t.Fatalf("all slots taken: got %v, want 503 SERVICE_BUSY", err)
+	}
+
+	// A slot that frees up while the upload waits is used.
+	go func() {
+		time.Sleep(5 * time.Millisecond)
+		<-decodeSlots
+	}()
+	if _, err := s.PreparePhoto(photo, "photo"); err != nil {
+		t.Fatalf("slot freed during the wait: %v", err)
+	}
+	for range cap(decodeSlots) - 1 {
+		<-decodeSlots
+	}
+	if len(decodeSlots) != 0 {
+		t.Fatalf("%d slots still held after the decodes finished", len(decodeSlots))
 	}
 }

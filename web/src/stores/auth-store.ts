@@ -16,7 +16,7 @@ interface AuthState {
 }
 
 // Session state lives in memory only. The access token never touches localStorage or a JS cookie
-// (agent.md 6); after a reload the session is restored from the httpOnly refresh cookie.
+// as a defence against script injection; after a reload the session is restored from the httpOnly refresh cookie.
 export const useAuthStore = create<AuthState>()((set) => ({
   auth: {
     user: null,

@@ -1,7 +1,7 @@
 package audit
 
 // Action names stored in audit_logs.action. They are constants, not free text, so the log can be
-// filtered reliably. Add a constant here with every new administrative endpoint (agent.md section 5).
+// filtered reliably. Add a constant here with every new administrative endpoint.
 const (
 	ActionUserCreated       = "USER_CREATED"
 	ActionUserUpdated       = "USER_UPDATED"

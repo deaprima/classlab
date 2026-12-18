@@ -22,7 +22,7 @@ const TONE: Record<Outcome['kind'], string> = {
 }
 
 /**
- * The foot of the request popup (docs/DESIGN.md "Ajukan Ruang"): what the answer is likely to be,
+ * The foot of the request popup: what the answer is likely to be,
  * and the actions. It stays in view while the form above scrolls.
  */
 export function RequestFooter({
