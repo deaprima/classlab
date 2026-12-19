@@ -21,7 +21,6 @@ import { ROOM_TYPE_LABELS } from '@/features/rooms/labels'
 import { useBooking, useBookingEvents } from '../api'
 import { BookingActions } from './booking-actions'
 
-/** Booking detail with its append-only status trail (BR-06). Opened from lists by `?booking=<id>`. */
 export function BookingDetailSheet({
   bookingId,
   onClose,

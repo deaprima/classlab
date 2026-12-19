@@ -14,7 +14,6 @@ const searchSchema = z.object({
     .enum(['KELAS', 'LAB', 'AUDITORIUM', 'RUANG_UJIAN', 'RUANG_SIDANG'])
     .optional()
     .catch(undefined),
-  /** Free-text filter of the queue. */
   q: z.string().optional().catch(undefined),
   booking: uuidParam,
 })

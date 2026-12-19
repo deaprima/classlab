@@ -25,13 +25,11 @@ const (
 	maxReasonRunes = 500
 )
 
-// Violation is one entry of a requester's record (BR-14).
 type Violation struct {
-	ID        uuid.UUID `json:"id"`
-	BookingID uuid.UUID `json:"booking_id"`
-	Kind      string    `json:"kind"`
-	Points    int       `json:"points"`
-	// Active means the points still count: not annulled and inside the look-back window.
+	ID             uuid.UUID  `json:"id"`
+	BookingID      uuid.UUID  `json:"booking_id"`
+	Kind           string     `json:"kind"`
+	Points         int        `json:"points"`
 	Active         bool       `json:"active"`
 	AnnulledAt     *time.Time `json:"annulled_at"`
 	AnnulledBy     *uuid.UUID `json:"annulled_by"`
@@ -41,7 +39,6 @@ type Violation struct {
 	BookingStartAt *time.Time `json:"booking_start_at,omitempty"`
 }
 
-// History is a requester's violations with the standing that follows from them.
 type History struct {
 	Data                []Violation
 	Total               int64
@@ -80,9 +77,6 @@ func fromRow(v dbgen.Violation, now time.Time, window time.Duration) Violation {
 	return out
 }
 
-// List returns the violations of one requester. TU, KALAB and ADMIN may read anyone's (brief 6.2); a
-// requester may read only their own and sees 404 for anyone else's, like a missing user. An account that
-// is not a requester has none, so it answers 404 too.
 func (s *Service) List(ctx context.Context, actor httpx.Principal, userID uuid.UUID, page, perPage int) (History, error) {
 	switch {
 	case actor.HasRole(httpx.RoleTU, httpx.RoleKalab, httpx.RoleAdmin):
@@ -133,9 +127,6 @@ func (s *Service) List(ctx context.Context, actor httpx.Principal, userID uuid.U
 	return h, nil
 }
 
-// Annul cancels the points of one violation (ADMIN, with a reason). It does not lift an existing block;
-// that is done on the user (PATCH /users/{id}, clear_booking_block). The row is locked so two annulments of
-// the same violation cannot both succeed.
 func (s *Service) Annul(ctx context.Context, actor httpx.Principal, id uuid.UUID, reason string) (Violation, error) {
 	if actor.Role != httpx.RoleAdmin {
 		return Violation{}, httpx.ErrForbidden

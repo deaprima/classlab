@@ -119,7 +119,6 @@ describe('RoomManager', () => {
     const screen = await renderPage()
 
     await expect.element(screen.getByText('R-402')).toBeInTheDocument()
-    // R-301 follows the type default; R-402 has its own hours.
     await expect.element(screen.getByText('07:00–21:00').first()).toBeVisible()
     await expect.element(screen.getByText('07:00–22:00 (khusus)')).toBeVisible()
     await expect

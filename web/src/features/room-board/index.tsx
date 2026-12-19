@@ -42,7 +42,6 @@ const ALL = 'ALL'
 const ROW_HEIGHT = '1.625rem'
 const NO_ITEMS: TimelineItem[] = []
 
-/** "Papan Ruang": the whole campus on one day, rooms across and hours down, today unless another day is picked. */
 export function RoomBoard() {
   const search = route.useSearch()
   const navigate = route.useNavigate()

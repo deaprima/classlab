@@ -6,7 +6,6 @@ import {
 } from '@/lib/api-types'
 import { ROOM_TYPE_CONFIG } from '@/features/room-types/config'
 
-/** What the segmented control on the request page offers: Kelas, Lab, and everything else. */
 export type TypeGroup = 'KELAS' | 'LAB' | 'LAINNYA'
 
 export const TYPE_GROUP_LABELS: Record<TypeGroup, string> = {
@@ -19,7 +18,6 @@ export function groupOf(type: RoomType): TypeGroup {
   return type === 'KELAS' || type === 'LAB' ? type : 'LAINNYA'
 }
 
-/** Policies of the room types `role` may request, in the order of the room type config. */
 export function requestablePolicies(
   policies: readonly RoomTypePolicy[],
   role: UserRole
@@ -30,7 +28,6 @@ export function requestablePolicies(
     .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type))
 }
 
-/** The groups that have at least one requestable type, in display order. */
 export function availableGroups(
   policies: readonly RoomTypePolicy[]
 ): TypeGroup[] {
@@ -38,7 +35,6 @@ export function availableGroups(
   return (['KELAS', 'LAB', 'LAINNYA'] as const).filter((g) => groups.has(g))
 }
 
-/** Hours a room can be booked: its own, else the default of its type (BR-29). */
 export function effectiveHours(
   room: Pick<Room, 'open_time' | 'close_time'>,
   policy: Pick<RoomTypePolicy, 'open_time' | 'close_time'>
@@ -49,7 +45,6 @@ export function effectiveHours(
   }
 }
 
-/** A letter is needed when the room type asks for one, and always for an organisation (BR-18). */
 export function letterRequired(
   policy: Pick<RoomTypePolicy, 'letter_required'>,
   role: UserRole
@@ -57,7 +52,6 @@ export function letterRequired(
   return policy.letter_required || role === 'ORGANISASI'
 }
 
-/** Only an auditorium needs the headcount (BR-21); elsewhere it is optional. */
 export function participantsRequired(type: RoomType): boolean {
   return type === 'AUDITORIUM'
 }
@@ -65,11 +59,8 @@ export function participantsRequired(type: RoomType): boolean {
 type OutcomeInput = {
   policy: RoomTypePolicy
   role: UserRole
-  /** Whether booking is blocked right now (violation points reached the limit). */
   blocked: boolean
-  /** Result of the live availability check; null while unknown. */
   slotFree: boolean | null
-  /** Who decides, for the wording: "TU", "Pengurus Lab", "TU / Admin". */
   approverLabel: string
 }
 
@@ -89,10 +80,6 @@ export function approverLabel(policy: Pick<RoomTypePolicy, 'approver_roles'>) {
   return policy.approver_roles.map((r) => APPROVER_NAMES[r] ?? r).join(' / ')
 }
 
-/**
- * The preview under "Ringkasan": will this go through on its own or
- * wait for a person? It mirrors BR-17 for display only; the server decides on submit.
- */
 export function previewOutcome(input: OutcomeInput): Outcome {
   const { policy, role, blocked, slotFree, approverLabel: who } = input
   if (blocked) {

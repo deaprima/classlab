@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// baseEnv is the least a valid configuration needs; each test adds or overrides keys.
 func baseEnv(extra map[string]string) func(string) string {
 	env := map[string]string{
 		"DATABASE_URL": "postgres://u:p@localhost:5432/db",
@@ -59,7 +58,6 @@ func TestLoadParsesValidValues(t *testing.T) {
 	}
 }
 
-// A typo in a security setting used to fall back to the default without a word; now it stops the start.
 func TestLoadRejectsMalformedValues(t *testing.T) {
 	for key, bad := range map[string]string{
 		"JWT_ACCESS_EXPIRY":    "15",

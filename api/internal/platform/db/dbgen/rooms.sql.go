@@ -24,7 +24,6 @@ type CountLiveBookingsForRoomParams struct {
 	EndAt  time.Time `json:"end_at"`
 }
 
-// BR-07: a room cannot be deleted while it still has a pending or approved booking that has not ended.
 func (q *Queries) CountLiveBookingsForRoom(ctx context.Context, arg CountLiveBookingsForRoomParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countLiveBookingsForRoom, arg.RoomID, arg.EndAt)
 	var count int64
@@ -328,7 +327,7 @@ type LockRoomRow struct {
 	CloseTime  pgtype.Time        `json:"close_time"`
 }
 
-// Every write that touches a room's bookings or schedules takes this lock first (brief 4.4).
+// Every write to a room's bookings or schedules takes this lock first.
 func (q *Queries) LockRoom(ctx context.Context, id uuid.UUID) (LockRoomRow, error) {
 	row := q.db.QueryRow(ctx, lockRoom, id)
 	var i LockRoomRow
@@ -406,7 +405,6 @@ UPDATE rooms SET
   capacity   = COALESCE($3::int, capacity),
   facilities = COALESCE($4::text[], facilities),
   is_active  = COALESCE($5::boolean, is_active),
-  -- clear_operating_hours puts the room back on the type's default hours (BR-29).
   open_time  = CASE WHEN $6::boolean THEN NULL ELSE COALESCE($7::time, open_time) END,
   close_time = CASE WHEN $6::boolean THEN NULL ELSE COALESCE($8::time, close_time) END,
   updated_at = $9

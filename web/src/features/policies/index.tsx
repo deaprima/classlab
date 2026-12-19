@@ -15,7 +15,6 @@ import { StatusPill } from '@/components/status-pill'
 import { useRoomTypes } from '@/features/room-types/api'
 import { PolicyFormDialog } from './policy-form-dialog'
 
-/** "Kebijakan Tipe Ruang" (Figma): who approves, the default hours and how each room type is approved. */
 export function Policies() {
   const policies = useRoomTypes()
   const [editing, setEditing] = useState<RoomTypePolicy | null>(null)

@@ -135,7 +135,6 @@ describe('Approvals (Approval Pengajuan)', () => {
       .toBeVisible()
     await expect.element(screen.getByText('Organisasi').first()).toBeVisible()
     await expect.element(screen.getByText(/\+1 tanggal/)).toBeVisible()
-    // Two requests, not three rows: the dates of the hall request share one line.
     expect(document.querySelectorAll('tbody tr').length).toBe(2)
   })
 

@@ -31,7 +31,6 @@ func TestExpandListsTheWeekdayOfEveryWeekWithoutSkippedDates(t *testing.T) {
 	}
 
 	occ := row.expand(wibAt(2026, 1, 1, 0, 0))
-	// Mondays from 24 Aug to 14 Dec: 17 of them, minus the two skipped (12 Oct and 2 Nov).
 	if len(occ) != 17-2 {
 		t.Fatalf("occurrences = %d, want 15", len(occ))
 	}
@@ -56,7 +55,7 @@ func TestExpandListsTheWeekdayOfEveryWeekWithoutSkippedDates(t *testing.T) {
 
 func TestExpandStartsOnTheFirstMatchingWeekdayAfterSemesterStart(t *testing.T) {
 	cells := goodCells()
-	cells["day_of_week"] = "3" // Wednesday
+	cells["day_of_week"] = "3"
 	cells["skip_dates"] = ""
 	row, _ := parseScheduleRow(csvRow(2, cells), 30)
 	occ := row.expand(wibAt(2026, 1, 1, 0, 0))
@@ -88,7 +87,6 @@ func TestExpandLeavesOutMeetingsThatHaveAlreadyStarted(t *testing.T) {
 	cells["skip_dates"] = ""
 	row, _ := parseScheduleRow(csvRow(2, cells), 30)
 
-	// Exactly at the start of the 7 Sep meeting: that one has started, the next is still to come.
 	occ := row.expand(wibAt(2026, 9, 7, 7, 0))
 	if len(occ) == 0 || !occ[0].Start.Equal(wibAt(2026, 9, 7, 7, 0)) {
 		t.Errorf("a meeting starting exactly now should be kept: first = %v", occ[0].Start.In(clock.WIB))
@@ -149,7 +147,7 @@ func TestParseScheduleRowReportsEveryProblemInALine(t *testing.T) {
 func TestParseScheduleRowAcceptsMidnightClosingAndExactlyMaxWeeks(t *testing.T) {
 	cells := goodCells()
 	cells["start_time"], cells["end_time"] = "20:00", "24:00"
-	cells["semester_start"], cells["semester_end"] = "2026-08-24", "2027-03-15" // the 30th Monday
+	cells["semester_start"], cells["semester_end"] = "2026-08-24", "2027-03-15"
 	cells["skip_dates"] = ""
 	row, problems := parseScheduleRow(csvRow(2, cells), 30)
 	if len(problems) != 0 {

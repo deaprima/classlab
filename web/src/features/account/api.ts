@@ -3,7 +3,6 @@ import { api } from '@/lib/api-client'
 import { type ViolationListResponse } from '@/lib/api-types'
 import { queryKeys } from '@/lib/query-keys'
 
-/** The reader's own latest violations (a requester may read only their own record). */
 export function useMyViolations(userId: string | undefined, limit: number) {
   return useQuery({
     queryKey: [...queryKeys.users.violations(userId ?? ''), limit],

@@ -35,13 +35,12 @@ import { type QueueItem, groupQueue, matchesQueue } from './rules'
 
 const route = getRouteApi('/_authenticated/approvals/')
 const PER_PAGE = 10
-// The API has no text search, so the queue of a tab is loaded whole (up to this many) and
-// searched and paged here. That also lets every date of a multi-date request fold into one line.
+// The API has no text search, so the queue of a tab is loaded whole (up to this
+// many) and searched and paged here.
 const LOAD_LIMIT = 100
 
 type Tab = 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK'
 
-/** "Approval Pengajuan" (Figma "TU – Approval"): the queue on the left, the selected request on the right. */
 export function Approvals() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -54,7 +53,6 @@ export function Approvals() {
   const tab: Tab = search.status ?? 'MENUNGGU'
   const type = search.type
 
-  // The chips offer the room types this approver decides on; the server enforces the same scope.
   const types = useMemo(
     () =>
       (policies.data ?? [])

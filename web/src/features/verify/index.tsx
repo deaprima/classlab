@@ -41,12 +41,11 @@ import {
 
 const route = getRouteApi('/_authenticated/verify')
 const PER_PAGE = 6
-// The API has no type filter, so the range is loaded whole (up to this many) and the type chips
-// and paging work on it here.
+// The API has no type filter, so the range is loaded whole (up to this many)
+// and the type chips and paging work on it here.
 const LOAD_LIMIT = 100
 const ALL_ROOMS = 'ALL'
 
-/** "Verifikasi Check-out" (Figma): the latest check-outs with the photo of how each room was left. */
 export function Verify() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -58,7 +57,6 @@ export function Verify() {
 
   const range: RangeKey = search.range ?? 'today'
   const type = search.type
-  // A minute is fine-grained enough to keep the query key stable while the page stays open.
   const window = useMemo(
     () =>
       rangeFor(range, new Date(Math.floor(now.getTime() / 60_000) * 60_000)),
@@ -70,7 +68,6 @@ export function Verify() {
     room_id: search.room,
   })
 
-  // TU and Kalab only get the types they approve; OB and Admin see every type.
   const types = useMemo<RoomType[]>(() => {
     if (user?.role !== 'TU' && user?.role !== 'KALAB') return [...ROOM_TYPES]
     return (policies.data ?? [])
@@ -274,7 +271,6 @@ function CheckoutCard({
   )
 }
 
-/** The photo of one check-out; a gray block while it loads, and a note when it is gone. */
 function Photo({ checkout, large }: { checkout: Checkout; large?: boolean }) {
   const photo = useCheckoutPhoto(checkout.attachment_id)
   if (photo.error) {

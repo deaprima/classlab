@@ -3,10 +3,6 @@ import { toast } from 'sonner'
 import { api } from '@/lib/api-client'
 import { getErrorMessage } from '@/lib/api-error'
 
-/**
- * The letter is behind the bearer token, so a plain link cannot open it:
- * it is fetched as a blob and saved from an object URL that is revoked right after.
- */
 export function useDownloadLetter() {
   return useMutation({
     mutationFn: async ({ id, name }: { id: string; name: string }) => {

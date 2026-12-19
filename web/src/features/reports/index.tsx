@@ -34,18 +34,15 @@ import { ReportFormDialog } from './components/report-form-dialog'
 const route = getRouteApi('/_authenticated/reports/')
 const ALL = 'ALL'
 const PER_PAGE = 10
-// Who sees every report rather than only their own.
 const SEES_ALL = ['TU', 'KALAB', 'ADMIN'] as const
 
 type Tab = ReportStatus | typeof ALL
 
-/** Laporan Kerusakan: managers work from the board, everyone else reads their own reports. */
 export function Reports() {
   const seesAll = useHasRole(SEES_ALL)
   return seesAll ? <ManagerReports /> : <MyReports />
 }
 
-/** Figma "TU – Laporan": a column per step with a card per report; a card opens the detail drawer. */
 function ManagerReports() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -81,7 +78,6 @@ function ManagerReports() {
   )
 }
 
-/** Laporan Kerusakan (Figma "OB – Laporan"): the reader's own reports with status and room filters. */
 function MyReports() {
   const search = route.useSearch()
   const navigate = route.useNavigate()

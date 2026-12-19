@@ -24,7 +24,6 @@ var (
 )
 
 func init() {
-	// Photos are binary; the validator needs to be told how to read each image type.
 	for _, mt := range []string{"image/jpeg", "image/png", "image/webp"} {
 		openapi3filter.RegisterBodyDecoder(mt, openapi3filter.FileBodyDecoder)
 	}
@@ -50,8 +49,6 @@ func loadSpec() (routers.Router, error) {
 	return specRouter, specErr
 }
 
-// checkContract validates the real response against api/openapi.yaml: status code, headers
-// and body schema. Paths outside the spec (404 handlers, /health under no prefix) are skipped.
 func (e *env) checkContract(req *http.Request, body []byte, res *httptest.ResponseRecorder) {
 	e.t.Helper()
 	if !strings.HasPrefix(req.URL.Path, "/api/v1/") {
@@ -62,13 +59,12 @@ func (e *env) checkContract(req *http.Request, body []byte, res *httptest.Respon
 		e.t.Fatalf("openapi.yaml is not a valid OpenAPI document: %v", err)
 	}
 
-	// The spec has server URL /api/v1, and the router matches against the full URL.
 	probe := req.Clone(req.Context())
 	probe.URL.Scheme, probe.URL.Host = "http", "localhost"
 	probe.Body = io.NopCloser(bytes.NewReader(body))
 	route, params, err := router.FindRoute(probe)
 	if err != nil {
-		return // no such path in the contract, e.g. the deliberate 404 test
+		return
 	}
 
 	in := &openapi3filter.ResponseValidationInput{

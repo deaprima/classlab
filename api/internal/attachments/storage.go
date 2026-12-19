@@ -8,22 +8,18 @@ import (
 	"regexp"
 )
 
-// storedPath is the only shape of path the store reads or writes: a known folder, a UUID and a known
-// extension. Paths come from the database, so this also stops a tampered row from escaping the upload
-// directory. "reports/" holds photos written before attachments existed and is read-only history.
+// storedPath is the only path shape the store accepts, so a tampered row cannot escape the upload
+// directory.
 var storedPath = regexp.MustCompile(`^(attachments|reports)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|pdf)$`)
 
 var errBadPath = errors.New("stored attachment path has an unexpected shape")
 
-// Storage keeps files in a directory outside any web root; they are served only through the
-// authenticated attachments endpoint.
 type Storage struct {
 	dir string
 }
 
 func NewStorage(uploadDir string) *Storage { return &Storage{dir: uploadDir} }
 
-// Save writes a new file. O_EXCL means a name is never reused, so a stored file is never overwritten.
 func (s *Storage) Save(rel string, data []byte) error {
 	if !storedPath.MatchString(rel) {
 		return errBadPath
@@ -46,7 +42,6 @@ func (s *Storage) Save(rel string, data []byte) error {
 	return nil
 }
 
-// Open returns the file for reading; the caller closes it.
 func (s *Storage) Open(rel string) (*os.File, error) {
 	if !storedPath.MatchString(rel) {
 		return nil, errBadPath
@@ -54,7 +49,6 @@ func (s *Storage) Open(rel string) (*os.File, error) {
 	return os.Open(filepath.Join(s.dir, filepath.FromSlash(rel)))
 }
 
-// Remove deletes a file; a file that is already gone is not an error.
 func (s *Storage) Remove(rel string) error {
 	if !storedPath.MatchString(rel) {
 		return errBadPath

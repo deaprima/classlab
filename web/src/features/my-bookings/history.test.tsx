@@ -40,7 +40,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => mocks.wide }))
 
-// A table on every width, so rows can be counted.
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
 
 vi.mock('@/components/layout/page', () => ({
@@ -54,7 +53,6 @@ vi.mock('@/components/layout/page', () => ({
 
 const originalAdapter = api.defaults.adapter
 
-// 2 hours each: three finished and two refused ones, out of five.
 const finished = (n: number) =>
   makeBooking({
     id: `f${n}`,

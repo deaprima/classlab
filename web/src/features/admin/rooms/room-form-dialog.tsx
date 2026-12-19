@@ -55,7 +55,6 @@ const FIELDS = {
 
 const DEFAULT_HOURS = 'DEFAULT'
 
-/** Create (room undefined) or edit a room. Content mounts only while open, so it starts fresh. */
 export function RoomFormDialog({
   open,
   room,
@@ -65,7 +64,6 @@ export function RoomFormDialog({
   open: boolean
   room?: Room
   onOpenChange: (open: boolean) => void
-  /** Hours of the room type, shown as the hint under "ikut tipe". */
   defaultHours?: (type: RoomType) => string | undefined
 }) {
   const done = () => onOpenChange(false)
@@ -95,7 +93,6 @@ export function RoomFormDialog({
   )
 }
 
-/** The room form with its own Batal and Simpan buttons; used in the dialog and in the side panel. */
 export function RoomForm({
   room,
   onDone,
@@ -107,7 +104,6 @@ export function RoomForm({
   onDone: () => void
   onCancel: () => void
   defaultHours?: (type: RoomType) => string | undefined
-  /** Shown above the buttons (the QR card of the side panel). */
   extra?: ReactNode
 }) {
   const orgUnitId = useAuthStore((s) => s.auth.user?.org_unit_id)
@@ -153,7 +149,6 @@ export function RoomForm({
         },
       })
     } else if (orgUnitId) {
-      // MVP has one unit; new rooms belong to the admin's own.
       create.mutate({
         ...common,
         ...hours,

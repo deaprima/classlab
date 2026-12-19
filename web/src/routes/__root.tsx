@@ -21,7 +21,6 @@ export const Route = createRootRouteWithContext<{
         {import.meta.env.MODE === 'development' &&
           import.meta.env.VITE_SHOW_DEVTOOLS === 'true' && (
             <>
-              {/* Both toggles sit bottom right: Router in its corner, Query's logo just left of it. */}
               <div className='fixed right-40 bottom-3 z-50'>
                 <ReactQueryDevtools buttonPosition='relative' />
               </div>

@@ -63,9 +63,6 @@ type LockCheckinReminderCandidatesRow struct {
 	RoomCode             string                `json:"room_code"`
 }
 
-// Reminder candidates (BR-28): bookings that have not been sent the reminder of the given type yet. Locked
-// rows cannot be reminded twice by two instances; the unique index notifications_reminder_uniq is the last safeguard.
-// Check-in window open (REMINDER_CHECKIN, REMINDER_CHECKIN_LAST): approved, start_at in [from, to].
 func (q *Queries) LockCheckinReminderCandidates(ctx context.Context, arg LockCheckinReminderCandidatesParams) ([]LockCheckinReminderCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, lockCheckinReminderCandidates,
 		arg.StartFrom,
@@ -275,7 +272,6 @@ type LockExpiredRequestsRow struct {
 	RoomCode             string                `json:"room_code"`
 }
 
-// Waiting past expires_at (BR-22).
 func (q *Queries) LockExpiredRequests(ctx context.Context, arg LockExpiredRequestsParams) ([]LockExpiredRequestsRow, error) {
 	rows, err := q.db.Query(ctx, lockExpiredRequests, arg.Now, arg.Batch)
 	if err != nil {
@@ -374,7 +370,6 @@ type LockMissedCheckoutsRow struct {
 	RoomCode             string                `json:"room_code"`
 }
 
-// In use, and end_at + CHECKOUT_GRACE has passed.
 func (q *Queries) LockMissedCheckouts(ctx context.Context, arg LockMissedCheckoutsParams) ([]LockMissedCheckoutsRow, error) {
 	rows, err := q.db.Query(ctx, lockMissedCheckouts, arg.Cutoff, arg.Batch)
 	if err != nil {
@@ -474,10 +469,7 @@ type LockNoShowsRow struct {
 	RoomCode             string                `json:"room_code"`
 }
 
-// Scheduled work (BR-13, BR-22, BR-28). Every select locks the booking rows with SKIP LOCKED: a row another
-// transaction (a cancellation, a check-in, another instance of the job) is working on is left for the next
-// tick, so two instances never act on the same booking.
-// Approved, and the check-in window closed before the cutoff (now - CHECKIN_LATE).
+// SKIP LOCKED leaves a busy row for the next tick, so two instances never act on one booking.
 func (q *Queries) LockNoShows(ctx context.Context, arg LockNoShowsParams) ([]LockNoShowsRow, error) {
 	rows, err := q.db.Query(ctx, lockNoShows, arg.Cutoff, arg.Batch)
 	if err != nil {
@@ -539,7 +531,6 @@ type SystemSetBookingStatusParams struct {
 	ID     uuid.UUID     `json:"id"`
 }
 
-// A change of status made by the system: no decision fields are touched.
 func (q *Queries) SystemSetBookingStatus(ctx context.Context, arg SystemSetBookingStatusParams) error {
 	_, err := q.db.Exec(ctx, systemSetBookingStatus, arg.Status, arg.Now, arg.ID)
 	return err

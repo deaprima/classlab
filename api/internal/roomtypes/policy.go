@@ -1,6 +1,4 @@
-// Package roomtypes reads the per-room-type policy (brief BR-20): who approves, who may request,
-// hours, durations and whether a letter is needed. Behaviour that differs between room types lives in
-// that data, never in code that branches on the type.
+// Package roomtypes reads the per-room-type policy (BR-20).
 package roomtypes
 
 import (
@@ -13,13 +11,12 @@ import (
 	"classlab/api/internal/platform/db/dbgen"
 )
 
-// Policy is one row of room_type_policies.
 type Policy struct {
 	Type           string
 	Label          string
 	ApproverRoles  []httpx.Role
 	RequesterRoles []httpx.Role
-	ApprovalPolicy string // AUTO_IF_ELIGIBLE or ALWAYS_MANUAL
+	ApprovalPolicy string
 	LetterRequired bool
 	OpenMinute     int // minutes after midnight WIB
 	CloseMinute    int
@@ -29,24 +26,18 @@ type Policy struct {
 	UpdatedAt      time.Time
 }
 
-// CanApprove reports whether role may approve, reject and cancel bookings of this type, handle its
-// reports and see its room QR codes (BR-10).
 func (p Policy) CanApprove(role httpx.Role) bool {
 	return slices.Contains(p.ApproverRoles, role)
 }
 
-// CanManageRooms reports whether role may create and change rooms and manual schedules of this type.
-// Administrators manage every type even when they are not approvers of it (BR-10).
 func (p Policy) CanManageRooms(role httpx.Role) bool {
 	return role == httpx.RoleAdmin || p.CanApprove(role)
 }
 
-// CanRequest reports whether role may submit bookings for this type.
 func (p Policy) CanRequest(role httpx.Role) bool {
 	return slices.Contains(p.RequesterRoles, role)
 }
 
-// policyRow is the shape both policy queries return; each sqlc row type converts to it directly.
 type policyRow struct {
 	RoomType       dbgen.RoomType
 	Label          string
@@ -87,7 +78,6 @@ func toRoles(in []string) []httpx.Role {
 	return out
 }
 
-// minutesOfDay converts a Postgres time (microseconds since midnight) to minutes.
 func minutesOfDay(micros int64) int {
 	return int(micros / int64(time.Minute/time.Microsecond))
 }

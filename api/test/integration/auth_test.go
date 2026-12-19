@@ -54,7 +54,6 @@ func TestLoginSuccess(t *testing.T) {
 		t.Error("auth responses must be Cache-Control: no-store")
 	}
 
-	// Only the hash may be stored.
 	var stored string
 	if err := e.pool.QueryRow(t.Context(), "SELECT token_hash FROM refresh_tokens").Scan(&stored); err != nil {
 		t.Fatal(err)
@@ -133,12 +132,10 @@ func TestLoginRateLimit(t *testing.T) {
 		t.Error("429 must carry Retry-After")
 	}
 
-	// Locked out even with the right password: otherwise the limiter would not stop guessing.
 	if res := e.do("POST", "/api/v1/auth/login", good); res.Code != http.StatusTooManyRequests {
 		t.Errorf("correct password while limited: %d; want 429", res.Code)
 	}
 
-	// The budget is per (identifier, IP).
 	if res := e.do("POST", "/api/v1/auth/login", good, fromIP("203.0.113.7")); res.Code != http.StatusOK {
 		t.Errorf("same identifier from another IP: %d; want 200", res.Code)
 	}
@@ -165,8 +162,6 @@ func TestSuccessfulLoginResetsRateLimit(t *testing.T) {
 	}
 }
 
-// Password spraying: one address tries one guess against many accounts, which the per-(identifier, address)
-// budget alone never stops. Failed logins from one address share a budget of their own.
 func TestLoginFailuresPerAddress(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Business.LoginFailuresPerIP = 3 })
 	sprayer := fromIP("198.51.100.9")
@@ -181,7 +176,6 @@ func TestLoginFailuresPerAddress(t *testing.T) {
 	if res.Code != http.StatusTooManyRequests || res.errorCode() != "RATE_LIMITED" || res.Header().Get("Retry-After") == "" {
 		t.Fatalf("4th guess from the address: %d %s; want 429 RATE_LIMITED with Retry-After", res.Code, res.errorCode())
 	}
-	// The address is held back even with a right password; other addresses are not.
 	good := map[string]string{"identifier": mahasiswaA, "password": seed.DevPassword}
 	if res := e.do("POST", "/api/v1/auth/login", good, sprayer); res.Code != http.StatusTooManyRequests {
 		t.Errorf("right password from the limited address: %d; want 429", res.Code)
@@ -196,7 +190,6 @@ func TestLoginFailuresPerAddress(t *testing.T) {
 	}
 }
 
-// Many people behind one campus NAT log in from the same address; only failures use up its budget.
 func TestSuccessfulLoginsDoNotCountAgainstTheAddress(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Business.LoginFailuresPerIP = 2 })
 	campus := fromIP("198.51.100.20")
@@ -282,7 +275,6 @@ func TestRefreshRotation(t *testing.T) {
 		t.Errorf("new access token rejected: %d", r.Code)
 	}
 
-	// The rotated token chains: it can be used once more.
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(next.Value)); r.Code != http.StatusOK {
 		t.Errorf("second rotation: %d", r.Code)
 	}
@@ -296,19 +288,16 @@ func TestRefreshReuseRevokesWholeFamily(t *testing.T) {
 	rotated := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh))
 	legit := rotated.cookie(auth.RefreshCookieName).Value
 
-	// An attacker replays the original, already-rotated token, after the grace for lost responses.
 	e.clock.Add(31 * time.Second)
 	replay := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh))
 	if replay.Code != http.StatusUnauthorized || replay.errorCode() != "UNAUTHENTICATED" {
 		t.Fatalf("replay: %d %s; want 401 UNAUTHENTICATED", replay.Code, replay.errorCode())
 	}
 
-	// The legitimate successor is now dead as well: the family was burned.
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(legit)); r.Code != http.StatusUnauthorized {
 		t.Errorf("successor after reuse detection: %d; want 401", r.Code)
 	}
 
-	// Other users' sessions are untouched.
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(other.refresh)); r.Code != http.StatusOK {
 		t.Errorf("unrelated family: %d; want 200", r.Code)
 	}
@@ -323,8 +312,6 @@ func TestRefreshReuseRevokesWholeFamily(t *testing.T) {
 	}
 }
 
-// One token sent several times at once (tabs without Web Locks, a retried request) is serialised by the row
-// lock: inside the reuse grace each later request rotates again, and only the newest token stays live.
 func TestRefreshConcurrentUseLeavesOneLiveToken(t *testing.T) {
 	e := newEnv(t)
 	s := e.login(mahasiswaA)
@@ -352,7 +339,6 @@ func TestRefreshConcurrentUseLeavesOneLiveToken(t *testing.T) {
 	}
 }
 
-// The response with the new cookie is lost; the browser refreshes again with the token it still holds.
 func TestRefreshReuseInsideGraceKeepsTheSession(t *testing.T) {
 	e := newEnv(t)
 	s := e.login(mahasiswaA)
@@ -371,7 +357,6 @@ func TestRefreshReuseInsideGraceKeepsTheSession(t *testing.T) {
 		t.Errorf("%d live refresh tokens; want 1 (the lost successor is retired)", live)
 	}
 
-	// The grace is short: much later the old token is a replay again, and the family is burned.
 	e.clock.Add(time.Minute)
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh)); r.Code != http.StatusUnauthorized {
 		t.Errorf("old token after the grace: %d; want 401", r.Code)
@@ -381,7 +366,6 @@ func TestRefreshReuseInsideGraceKeepsTheSession(t *testing.T) {
 	}
 }
 
-// The grace never brings back a session that was ended on purpose.
 func TestRefreshGraceDoesNotSurviveLogout(t *testing.T) {
 	e := newEnv(t)
 	s := e.login(mahasiswaA)

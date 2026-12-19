@@ -12,12 +12,9 @@ import (
 	"classlab/api/internal/platform/db/dbgen"
 )
 
-// tokenGrace keeps an expired refresh token around for a day after it expires, so a replay of a
-// just-expired token is still recognised as such in the logs instead of as an unknown token.
+// tokenGrace keeps an expired token for a day, so a late replay is still recognised in the logs.
 const tokenGrace = 24 * time.Hour
 
-// PurgeExpiredRefreshTokens deletes refresh tokens that expired more than tokenGrace ago and returns
-// how many it removed. Every refresh adds a row, so without this the table only grows.
 func PurgeExpiredRefreshTokens(ctx context.Context, pool *db.Pool, clk clock.Clock) (int64, error) {
 	n, err := dbgen.New(pool).DeleteExpiredRefreshTokens(ctx, clk.Now().Add(-tokenGrace))
 	if err != nil {
@@ -26,8 +23,6 @@ func PurgeExpiredRefreshTokens(ctx context.Context, pool *db.Pool, clk clock.Clo
 	return n, nil
 }
 
-// Run purges once at start and then every interval until ctx ends. A failed run is logged and
-// retried at the next tick: housekeeping must never take the server down.
 func Run(ctx context.Context, pool *db.Pool, clk clock.Clock, log *slog.Logger, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

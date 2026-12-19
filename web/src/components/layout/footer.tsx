@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ACCESS, useHasRole } from '@/lib/rbac'
 
-/** A one-line footer under every signed-in page: the copyright and, for requesters, the guide. */
 export function Footer() {
   const requester = useHasRole(ACCESS.createBooking)
   return (

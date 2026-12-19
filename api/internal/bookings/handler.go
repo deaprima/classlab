@@ -17,15 +17,13 @@ import (
 
 type Handler struct {
 	svc           *Service
-	maxPhotoBytes int64 // bounds the check-out upload
+	maxPhotoBytes int64
 }
 
 func NewHandler(svc *Service, maxPhotoBytes int64) *Handler {
 	return &Handler{svc: svc, maxPhotoBytes: maxPhotoBytes}
 }
 
-// Register mounts the booking routes on a router that is already behind httpx.Authenticate.
-// The role guards here are the coarse gate; the service re-checks roles and ownership itself.
 func (h *Handler) Register(r chi.Router) {
 	reader := httpx.RequireRoles(httpx.RoleMahasiswa, httpx.RoleOrganisasi, httpx.RoleTU, httpx.RoleKalab, httpx.RoleAdmin)
 	manager := httpx.RequireRoles(httpx.RoleTU, httpx.RoleKalab, httpx.RoleAdmin)
@@ -42,7 +40,6 @@ func (h *Handler) Register(r chi.Router) {
 	r.With(requester).Post("/{id}/check-out", h.checkOut)
 }
 
-// RegisterRoot mounts the routes that sit beside /bookings: the QR check-in and the check-out feed.
 func (h *Handler) RegisterRoot(r chi.Router) {
 	r.With(httpx.RequireRoles(httpx.RoleMahasiswa, httpx.RoleOrganisasi)).Post("/check-in", h.checkIn)
 	r.With(httpx.RequireRoles(httpx.RoleOB, httpx.RoleTU, httpx.RoleKalab, httpx.RoleAdmin)).Get("/checkouts", h.checkouts)
@@ -53,7 +50,6 @@ type occurrenceRequest struct {
 	EndAt   time.Time `json:"end_at"`
 }
 
-// createRequest takes either start_at and end_at (one date) or occurrences (one to MAX_OCCURRENCES dates).
 type createRequest struct {
 	RoomID             uuid.UUID            `json:"room_id"`
 	StartAt            time.Time            `json:"start_at"`
@@ -226,8 +222,6 @@ type reasonRequest struct {
 	Scope  string `json:"scope"`
 }
 
-// decodeReason reads an optional {"reason": "..."} body. An empty body means no reason, so the
-// service decides whether that is acceptable (422 for reject, fine for a student cancelling).
 func decodeReason(w http.ResponseWriter, r *http.Request) (reasonRequest, error) {
 	var req reasonRequest
 	if err := httpx.DecodeJSON(w, r, &req); err != nil && !errors.Is(err, io.EOF) {
@@ -285,7 +279,6 @@ type editRequest struct {
 	LetterNumber       *string          `json:"letter_number"`
 }
 
-// edit serves PATCH /bookings/{id}. The room is not editable: an unknown field such as room_id is a 400.
 func (h *Handler) edit(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 	id, ok := parseID(w, r)

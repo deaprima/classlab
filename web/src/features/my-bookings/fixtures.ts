@@ -2,8 +2,6 @@ import { sampleUser } from '@/test-utils/mock-adapter'
 import { type Booking, type Room, type RoomTypePolicy } from '@/lib/api-types'
 import { addDays, todayWib } from '@/lib/datetime'
 
-/** Test data shared by the "Pengajuan Saya" tests. */
-
 const LAB: Room = {
   id: 'room-lab',
   org_unit_id: sampleUser.org_unit_id,
@@ -57,7 +55,6 @@ export const POLICIES: RoomTypePolicy[] = [
   },
 ]
 
-/** A date `days` from today (WIB) at the given hours, as API timestamps. */
 export function slotOn(days: number, startHour: number, endHour: number) {
   const day = addDays(todayWib(), days)
   const hh = (h: number) => String(h).padStart(2, '0')

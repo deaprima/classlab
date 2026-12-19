@@ -1,5 +1,4 @@
--- The role arrays are cast to text[]: pgx cannot decode an array of a user-defined enum without the
--- type being registered on every connection, and a plain text[] needs no such setup.
+-- Role arrays travel as text[]: pgx cannot decode an array of an unregistered enum.
 -- name: GetRoomTypePolicy :one
 SELECT room_type, label, approver_roles::text[] AS approver_roles, requester_roles::text[] AS requester_roles,
        approval_policy, letter_required, open_time, close_time, min_duration_min, max_duration_min,
@@ -14,8 +13,6 @@ SELECT room_type, label, approver_roles::text[] AS approver_roles, requester_rol
 FROM room_type_policies
 ORDER BY room_type;
 
--- Taken before an administrator's change so the before-state in the audit log and the cross-field
--- checks (open < close, min <= max) see the row as it is, not as another change leaves it.
 -- name: LockRoomTypePolicy :one
 SELECT room_type, label, approver_roles::text[] AS approver_roles, requester_roles::text[] AS requester_roles,
        approval_policy, letter_required, open_time, close_time, min_duration_min, max_duration_min,
@@ -24,7 +21,6 @@ FROM room_type_policies
 WHERE room_type = $1
 FOR UPDATE;
 
--- The role arrays travel as text[] and are cast in SQL (see the note on GetRoomTypePolicy).
 -- name: UpdateRoomTypePolicy :one
 UPDATE room_type_policies SET
   approver_roles   = COALESCE(sqlc.narg(approver_roles)::text[]::user_role[], approver_roles),

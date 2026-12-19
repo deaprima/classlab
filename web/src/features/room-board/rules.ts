@@ -14,7 +14,6 @@ import {
 export const SLOT_MINUTES = 30
 const FALLBACK = { open: '07:00', close: '21:00' }
 
-/** Hours of a room: its own, else its type's; the campus default while the policies load. */
 export function roomHours(
   room: Pick<Room, 'type' | 'open_time' | 'close_time'>,
   policies: readonly RoomTypePolicy[]
@@ -23,7 +22,6 @@ export function roomHours(
   return policy ? effectiveHours(room, policy) : FALLBACK
 }
 
-/** The earliest opening and the latest closing of the rooms, so every room fits on one time axis. */
 export function boardHours(
   rooms: readonly Pick<Room, 'type' | 'open_time' | 'close_time'>[],
   policies: readonly RoomTypePolicy[]
@@ -39,7 +37,6 @@ export function boardHours(
   return { open: timeFromMinutes(open), close: timeFromMinutes(close) }
 }
 
-/** Where the items of one room sit in its column: row range of the board's 30-minute rows. */
 export function placeInColumn(
   items: readonly TimelineItem[],
   date: string,
@@ -62,7 +59,6 @@ export function boardRows(hours: { open: string; close: string }): number {
   })
 }
 
-/** Row (0-based) holding `now`, or null when `now` is outside the board's day and hours. */
 export function currentRow(
   now: Date,
   date: string,

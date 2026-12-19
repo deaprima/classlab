@@ -1,5 +1,4 @@
-// Package testdb gives tests a real PostgreSQL (via testcontainers) with the project's migrations applied.
-// Constraints, triggers and locking are the point of several tests, so a fake database would prove nothing.
+// Package testdb gives tests a real PostgreSQL with the project's migrations applied.
 package testdb
 
 import (
@@ -23,17 +22,14 @@ import (
 
 const templateDB = "classlab_template"
 
-// testLockTimeout matches the production default, so tests exercise the same behaviour.
 const testLockTimeout = 5 * time.Second
 
 var (
-	adminURL string // connection string for the "postgres" maintenance database
-	baseURL  string // connection string prefix; the database name is appended
+	adminURL string
+	baseURL  string
 	counter  atomic.Int64
 )
 
-// Run starts the container, executes the package's tests, and tears the container down.
-// Call it from TestMain: os.Exit(testdb.Run(m)).
 func Run(m *testing.M) int {
 	ctx := context.Background()
 
@@ -70,7 +66,6 @@ func Run(m *testing.M) int {
 	return m.Run()
 }
 
-// buildTemplate migrates once; each test then clones it, which is much faster than re-running DDL.
 func buildTemplate(ctx context.Context) error {
 	admin, err := pgx.Connect(ctx, adminURL)
 	if err != nil {
@@ -110,7 +105,6 @@ func migrationsDir() string {
 	return filepath.Join(filepath.Dir(file), "..", "..", "..", "db", "migrations")
 }
 
-// New returns a pool on a fresh, fully migrated database that is dropped when the test ends.
 func New(t testing.TB) *db.Pool {
 	t.Helper()
 	ctx := context.Background()

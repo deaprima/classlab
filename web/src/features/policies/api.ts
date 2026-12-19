@@ -8,7 +8,6 @@ import {
 } from '@/lib/api-types'
 import { queryKeys } from '@/lib/query-keys'
 
-/** Applies from the next request on; bookings already decided keep their decision. */
 export function useUpdatePolicy(
   options: { onSuccess?: () => void; onError?: (e: unknown) => void } = {}
 ) {

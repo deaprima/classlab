@@ -1,6 +1,5 @@
-// Command createadmin makes the first administrator of a new database. Run it once after the
-// migrations (deploy/README.md); the temporary password is printed once and must be changed at
-// the first sign-in.
+// Command createadmin creates the first administrator of a new database and prints its temporary
+// password once.
 package main
 
 import (
@@ -58,7 +57,6 @@ func run() error {
 		return err
 	}
 
-	// The only place the password is ever shown. It is not logged and not stored in plain text.
 	fmt.Printf("Administrator %s created.\nTemporary password (shown once): %s\nIt must be changed at the first sign-in.\n", in.Identifier, temp)
 	return nil
 }

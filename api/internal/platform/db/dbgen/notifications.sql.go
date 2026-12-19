@@ -52,9 +52,7 @@ type CreateNotificationParams struct {
 	CreatedAt time.Time   `json:"created_at"`
 }
 
-// pg_notify runs in the same statement as the insert, and Postgres delivers it only when the
-// transaction commits. So the live stream hears about a notification exactly when it becomes
-// visible, and never about one whose transaction rolled back. Payload: "<user_id>:<notification_id>".
+// pg_notify is delivered only on commit, so a rolled-back notification is never announced.
 func (q *Queries) CreateNotification(ctx context.Context, arg CreateNotificationParams) error {
 	_, err := q.db.Exec(ctx, createNotification,
 		arg.UserID,
@@ -92,9 +90,6 @@ type CreateNotificationForApproversParams struct {
 	ExcludeUserID pgtype.UUID `json:"exclude_user_id"`
 }
 
-// One statement for every active approver of a room type (the roles in its policy's approver_roles, BR-10),
-// so a new booking cannot reach only some approvers.
-// exclude_user_id keeps people from being notified about what they did themselves.
 func (q *Queries) CreateNotificationForApprovers(ctx context.Context, arg CreateNotificationForApproversParams) error {
 	_, err := q.db.Exec(ctx, createNotificationForApprovers,
 		arg.Type,
@@ -218,7 +213,6 @@ type MarkNotificationReadParams struct {
 	ReadAt pgtype.Timestamptz `json:"read_at"`
 }
 
-// Marking an already-read notification keeps its original read_at.
 func (q *Queries) MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (Notification, error) {
 	row := q.db.QueryRow(ctx, markNotificationRead, arg.ID, arg.UserID, arg.ReadAt)
 	var i Notification

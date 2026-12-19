@@ -42,7 +42,6 @@ function tabOf(status: string | undefined): Tab {
   return status === 'SELESAI' || status === 'DITOLAK' ? status : 'ALL'
 }
 
-/** The last 12 months, newest first, as `YYYY-MM`. */
 function recentMonths(today: string): string[] {
   const [y, m] = today.split('-').map(Number)
   return Array.from({ length: 12 }, (_, i) => {
@@ -58,7 +57,6 @@ const monthLabel = (month: string) =>
     year: 'numeric',
   }).format(new Date(`${month}-01T00:00:00Z`))
 
-/** [from, to) of a month as API timestamps (WIB). */
 function monthRange(month: string): { from: string; to: string } {
   const [y, m] = month.split('-').map(Number)
   const next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10)
@@ -68,7 +66,6 @@ function monthRange(month: string): { from: string; to: string } {
   }
 }
 
-/** Riwayat (Figma): how many bookings, how many hours used, and the full log with filters. */
 export function History() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -92,7 +89,6 @@ export function History() {
     page,
     per_page: PER_PAGE,
   })
-  // Counts and hours come from the API's totals, not from the page on screen.
   const total = useBookings({ ...base, per_page: 1 })
   const finished = useBookings({ ...base, status: 'SELESAI', per_page: 100 })
   const refused = useBookings({ ...base, status: 'DITOLAK', per_page: 1 })
@@ -110,7 +106,6 @@ export function History() {
   const meta = list.data?.meta
 
   const selectedId = search.booking ?? rows[0]?.id
-  // Beside the list there is a detail panel; on a narrow screen the row opens the popup.
   const select = (booking: Booking) => {
     if (wide) go({ booking: booking.id })
     else setDetailId(booking.id)

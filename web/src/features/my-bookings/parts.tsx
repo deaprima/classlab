@@ -9,7 +9,6 @@ import { canCancel, canEdit } from './rules'
 import { buildTimeline } from './timeline'
 import { useApprover } from './use-approver'
 
-/** The steps of a booking as a vertical list with its connectors. */
 export function StatusTimeline({
   booking,
   events,
@@ -48,7 +47,6 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-/** The facts of a booking as label/value rows (Figma "Ringkasan"). */
 export function BookingFacts({ booking }: { booking: Booking }) {
   return (
     <dl className='flex flex-col gap-2.5'>
@@ -67,7 +65,6 @@ export function BookingFacts({ booking }: { booking: Booking }) {
   )
 }
 
-/** Icon buttons of a list row: detail (where it is not beside the list), edit and cancel while allowed. */
 export function RowActions({
   booking,
   now,
@@ -77,7 +74,6 @@ export function RowActions({
 }: {
   booking: Booking
   now: Date
-  /** Left out where the detail is already beside the list. */
   onDetail?: (booking: Booking) => void
   onEdit?: (booking: Booking) => void
   onCancel?: (booking: Booking) => void

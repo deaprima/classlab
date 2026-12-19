@@ -5,7 +5,6 @@ import {
   type AuditLogListResponse,
 } from '@/lib/api-types'
 
-/** Audit log, newest first (ADMIN). Append-only on the server; this page only reads it. */
 export function useAuditLogs(query: AuditLogListQuery) {
   return useQuery({
     queryKey: ['audit-logs', 'list', query] as const,

@@ -1,14 +1,11 @@
 import { z } from 'zod'
 import { minutesOfDay } from '@/lib/datetime'
 
-// BR-09 and the API's schedule rules: one WIB day per session, weekly
-// repeats up to 26 sessions with `until` inclusive.
 export const MAX_SESSIONS = 26
 const TITLE_MAX = 200
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 
-/** Weekly sessions from `date` through `until` inclusive. */
 export function sessionCount(date: string, until: string): number {
   if (!DATE_RE.test(date) || !DATE_RE.test(until) || until < date) return 0
   const days =
@@ -68,7 +65,6 @@ export const scheduleFormSchema = z
 
 export type ScheduleFormValues = z.input<typeof scheduleFormSchema>
 
-/** API field -> form field for 422 details. */
 export const SCHEDULE_FIELD_MAP = {
   room_id: 'room_id',
   title: 'title',

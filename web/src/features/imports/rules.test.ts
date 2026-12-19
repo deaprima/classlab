@@ -41,7 +41,6 @@ describe('semester', () => {
       year: 2026,
       term: 'GENAP',
     })
-    // January still belongs to the odd semester that began the year before.
     expect(defaultSemester(new Date('2027-01-15T05:00:00Z'))).toEqual({
       year: 2026,
       term: 'GANJIL',

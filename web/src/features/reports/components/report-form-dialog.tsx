@@ -58,7 +58,6 @@ export function ReportFormDialog({
   onOpenChange: (open: boolean) => void
   onCreated: (report: DamageReport) => void
 }) {
-  // The content mounts only while open, so every opening starts with an empty form.
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open && (
@@ -83,7 +82,6 @@ function ReportFormContent({
     defaultValues: EMPTY,
   })
   const [problem, setProblem] = useState<string | null>(null)
-  // Inactive rooms can still be reported; deleted ones are not listed.
   const rooms = useRooms({ per_page: 100 })
 
   const create = useCreateReport({
@@ -100,14 +98,12 @@ function ReportFormContent({
         description: 'description',
         photo: 'photo',
       })
-      // Field errors show under their fields; anything else goes in the alert.
       if (rest.length > 0 || details.length === 0) {
         setProblem(rest[0]?.message ?? getErrorMessage(error))
       }
     },
   })
 
-  // Closing mid-upload would hide the result; keep the dialog until the request settles.
   const holdOpen = (e: Event) => {
     if (create.isPending) e.preventDefault()
   }

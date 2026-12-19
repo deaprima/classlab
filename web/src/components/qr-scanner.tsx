@@ -11,9 +11,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
-/** The frame is shrunk before decoding: a QR on a door is large, and a small image is much cheaper to scan. */
 const DECODE_WIDTH = 640
-/** Decode at most this often; ~8 scans a second is plenty and keeps phones cool. */
 const SCAN_INTERVAL_MS = 120
 
 const FALLBACK = 'Atau pindai QR di pintu dengan aplikasi kamera bawaan ponsel.'
@@ -46,25 +44,14 @@ const FAILURE_COPY: Record<CameraFailure, { title: string; body: string }> = {
 }
 
 type QrScannerProps = {
-  /**
-   * Called with the decoded text. Return a message to reject it (the scanner keeps looking and
-   * shows the message), or nothing to accept it, which closes the camera.
-   */
   onDetect: (text: string) => string | void
   onClose: () => void
-  /** Names the room being checked in to, so the person knows which door QR to aim at. */
   roomCode?: string
-  /** Reads a QR out of pixels; jsQR unless a test supplies its own. */
   decode?: typeof jsQR
 }
 
-/**
- * Full-screen QR scanner on the device camera. The camera starts when this mounts (the tap that
- * opened it is the user's intent) and every track stops on accept, close or unmount. Decoding is
- * done in JavaScript (jsQR) because `BarcodeDetector` is missing on iOS Safari. Where the camera
- * cannot open (plain HTTP, no permission) the person is pointed to the phone's own camera app,
- * which opens the same `/check-in` link.
- */
+// Decoding is done in JavaScript (jsQR) because `BarcodeDetector` is missing on
+// iOS Safari.
 export function QrScanner({
   onDetect,
   onClose,
@@ -80,7 +67,8 @@ export function QrScanner({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const frameRef = useRef(0)
-  // Bumped on every start/stop, so a getUserMedia that resolves late can tell it was abandoned.
+  // Bumped on every start/stop, so a getUserMedia that resolves late can tell
+  // it was abandoned.
   const attempt = useRef(0)
   const onDetectRef = useRef(onDetect)
   const decodeRef = useRef(decode)
@@ -153,13 +141,11 @@ export function QrScanner({
   }, [stop])
 
   useEffect(() => {
-    // The camera is an external system: opening it on mount is the effect.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void start()
     return stop
   }, [start, stop])
 
-  // A hidden tab may lose the camera anyway; release it and ask to open it again.
   useEffect(() => {
     const onHide = () => {
       if (document.visibilityState !== 'hidden' || !streamRef.current) return

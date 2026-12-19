@@ -9,15 +9,12 @@ import { setSessionExpiredHandler } from '@/lib/api-client'
 import { handleServerError } from '@/lib/handle-server-error'
 import { DirectionProvider } from './context/direction-provider'
 import { ThemeProvider } from './context/theme-provider'
-// Generated Routes
 import { routeTree } from './routeTree.gen'
-// Styles
 import './styles/index.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // 4xx answers will not change on retry; network and 5xx errors might.
       retry: (failureCount, error) => {
         if (error instanceof AxiosError) {
           const status = error.response?.status ?? 0
@@ -26,16 +23,14 @@ const queryClient = new QueryClient({
         return failureCount < 2
       },
       refetchOnWindowFocus: import.meta.env.PROD,
-      staleTime: 10 * 1000, // 10s
+      staleTime: 10 * 1000,
     },
     mutations: {
-      // Forms that map field errors pass their own onError, which replaces this one.
       onError: handleServerError,
     },
   },
 })
 
-// Create a new router instance
 const router = createRouter({
   routeTree,
   context: { queryClient },
@@ -44,20 +39,17 @@ const router = createRouter({
 })
 
 setSessionExpiredHandler(() => {
-  // Without a session there is nothing to expire (e.g. a 401 right after signing out).
   const { auth } = useAuthStore.getState()
   if (!auth.user && !auth.accessToken) return
   useSessionExpiredStore.getState().show(router.history.location.href)
 })
 
-// Register the router instance for type safety
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router
   }
 }
 
-// Render the app
 const rootElement = document.getElementById('root')!
 if (!rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement)

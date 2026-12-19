@@ -1,18 +1,5 @@
-// End-to-end smoke test through the real web app, API and database, in four flows:
-//   1. A student requests a lab, the lab head approves it, the student checks in with the room's QR link,
-//      checks out with a photo from Chromium's fake camera, and finds it in the history.
-//   2. A second student checks out of another lab reporting damage; the lab head finds the report, made
-//      from the same photo, on the damage board (BR-12).
-//   3. The lab head rejects a request with a reason; the student reads it in the notifications (BR-04).
-//   4. TU imports an academic schedule that collides with an approved booking; the preview names it, the
-//      import cancels it, and the student is told why (BR-23: the academic schedule always wins).
-//
-// Check-in only opens 15 minutes before the start, so the API runs with DEV_CLOCK_START set to tomorrow
-// 08:50 WIB and the browser clock is moved to the same instant; the test then runs at any hour of the day.
-// It uses its own database (classlab_e2e) in the dev Postgres container and never touches the dev data.
-//
-// Needs: `docker compose up -d` (the classlab-postgres container), Go, and the Playwright Chromium.
-// Run with `pnpm smoke:e2e`. Screenshots of a failing step go to SMOKE_SHOTS (default: the OS temp dir).
+// Check-in opens 15 minutes before the start, so the API (DEV_CLOCK_START) and
+// the browser clock both run at tomorrow 08:50 WIB.
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -27,11 +14,9 @@ const API = `http://localhost:${API_PORT}`
 const BASE = `http://localhost:${WEB_PORT}`
 const SHOTS = process.env.SMOKE_SHOTS || join(tmpdir(), 'classlab-e2e')
 
-// The dev compose credentials (docker-compose.yml); the test database is created next to the dev one.
 const PG_CONTAINER = 'classlab-postgres'
 const DB_NAME = 'classlab_e2e'
 const DATABASE_URL = `postgres://classlab:classlab_secret@localhost:5432/${DB_NAME}?sslmode=disable`
-// Everything the API and the seed need, so the run does not depend on a local .env (CI has none).
 const GO_ENV = {
   ...process.env,
   APP_ENV: 'development',
@@ -39,7 +24,6 @@ const GO_ENV = {
   JWT_SECRET: 'e2e-only-secret-that-is-at-least-32-chars',
 }
 
-// Seed accounts (api/internal/seed), all with the published dev password.
 const PASSWORD = 'classlab-dev-2026'
 const ADMIN = '197501012000011001'
 const KALAB = '197805202005011003'
@@ -47,7 +31,6 @@ const STUDENT = '2021101001'
 const STUDENT_B = '2021101002'
 const TU = '198203152008012002'
 
-// Tomorrow in WIB, so the slot is always in the future and inside lab hours (07:00 to 21:00).
 const DAY = new Date(Date.now() + 7 * 3600_000 + 24 * 3600_000).toISOString().slice(0, 10)
 const START = `${DAY}T08:50:00+07:00`
 const RUN = Date.now().toString(36)
@@ -58,9 +41,7 @@ const REJECT_PURPOSE = `Rapat ditolak ${RUN}`
 const REJECT_REASON = `Lab dipakai kalibrasi alat ${RUN}`
 const LECTURE = `Kuliah Basis Data ${RUN}`
 const DISPLACED_PURPOSE = `Belajar kelompok ${RUN}`
-// The rejected and the displaced requests sit later the same day, away from the 09:00 slots of flows 1 and 2.
 const at = (hhmm) => `${DAY}T${hhmm}:00+07:00`
-// day_of_week in the schedule CSV: 1 = Monday ... 7 = Sunday.
 const DAY_OF_WEEK = new Date(`${DAY}T00:00:00Z`).getUTCDay() || 7
 
 function run(cmd, args, opts = {}) {
@@ -95,7 +76,6 @@ async function startApi() {
     env: {
       ...GO_ENV,
       PORT: String(API_PORT),
-      // The QR link is built from the first origin, so it points at this test's web server.
       CORS_ALLOWED_ORIGINS: BASE,
       UPLOAD_DIR: mkdtempSync(join(tmpdir(), 'classlab-e2e-uploads-')),
       DEV_CLOCK_START: START,
@@ -181,8 +161,6 @@ try {
     room2 = await lab('E2E-LAB-2', 'Lab Uji E2E 2')
   })
 
-  // Flow 2 is set up through the API (the approval screen is covered by flow 1) so its 09:00 check-in is
-  // still inside the window when its turn comes.
   await step('second student holds an approved slot in the other lab', null, async () => {
     const student = await apiCall('POST', '/auth/login', null, { identifier: STUDENT_B, password: PASSWORD })
     damageBooking = await apiCall('POST', '/bookings', student.access_token, {
@@ -230,7 +208,6 @@ try {
     await student.getByRole('link', { name: 'Check-out' }).click()
     await student.getByRole('radio', { name: 'Bersih dan kondisi baik' }).click()
     await student.getByRole('button', { name: 'Buka kamera' }).click()
-    // Playwright waits for the shutter to be enabled, which happens once the first frame shows.
     await student.getByRole('button', { name: 'Jepret' }).click()
     await student.getByRole('button', { name: 'Gunakan foto' }).click()
     const done = student.waitForResponse((r) => r.url().endsWith(`/bookings/${booking.id}/check-out`))
@@ -252,7 +229,6 @@ try {
     expectEqual(events, 'MENUNGGU>DISETUJUI>BERLANGSUNG>SELESAI', 'status history')
   })
 
-  // Flow 2: a check-out that reports damage.
   const studentB = await signIn(STUDENT_B)
   await step('second student checks in to the other lab', studentB, async () => {
     const qr = await apiCall('GET', `/rooms/${room2.id}/qr`, adminToken)
@@ -287,7 +263,6 @@ try {
     expectEqual(row, 'SELESAI,BARU,true', 'booking status, report status, report text')
   })
 
-  // Flow 3: a rejection with a reason.
   let rejected
   await step('student sends another lab request', null, async () => {
     const login = await apiCall('POST', '/auth/login', null, { identifier: STUDENT, password: PASSWORD })
@@ -321,7 +296,6 @@ try {
     expectEqual(row, 'DITOLAK,true', 'status, reason')
   })
 
-  // Flow 4: an academic schedule import that displaces an approved booking.
   let displaced
   await step('second student holds an approved afternoon slot', null, async () => {
     const login = await apiCall('POST', '/auth/login', null, { identifier: STUDENT_B, password: PASSWORD })

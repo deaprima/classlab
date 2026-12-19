@@ -20,7 +20,6 @@ import { VIOLATION_LABELS } from '@/features/account/violation-labels'
 import { ReasonDialog } from '@/features/bookings/components/reason-dialog'
 import { useAnnulViolation, useUpdateUser, useUserViolations } from './api'
 
-/** Violations of one requester: the points that count, each violation with Annul, and Buka Blokir. */
 export function ViolationsDialog({
   user,
   onClose,

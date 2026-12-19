@@ -155,7 +155,6 @@ type GetReportRow struct {
 	ReporterName       string       `json:"reporter_name"`
 }
 
-// Reads that serve the API join the room and reporter in one query, so list pages never go N+1.
 func (q *Queries) GetReport(ctx context.Context, id uuid.UUID) (GetReportRow, error) {
 	row := q.db.QueryRow(ctx, getReport, id)
 	var i GetReportRow
@@ -192,8 +191,7 @@ ORDER BY created_at,
          id
 `
 
-// Events written in one instant would tie on created_at; the status they leave from follows the
-// lifecycle (new -> BARU -> DITERIMA -> DIPROSES), which gives a stable order without a sequence column.
+// Events of one instant tie on created_at; the lifecycle order breaks the tie.
 func (q *Queries) ListReportEvents(ctx context.Context, reportID uuid.UUID) ([]ReportEvent, error) {
 	rows, err := q.db.Query(ctx, listReportEvents, reportID)
 	if err != nil {
@@ -340,7 +338,6 @@ type LockReportRow struct {
 	UpdatedAt    time.Time    `json:"updated_at"`
 }
 
-// Taken before a status change so two concurrent updates cannot both pass the one-step check.
 func (q *Queries) LockReport(ctx context.Context, id uuid.UUID) (LockReportRow, error) {
 	row := q.db.QueryRow(ctx, lockReport, id)
 	var i LockReportRow

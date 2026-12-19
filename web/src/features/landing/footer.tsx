@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import { NAV_LINKS } from './constants'
 import { Reveal } from './motion'
 
-/** Footer: the inverse block with the brand, link columns and the oversized wordmark cut off at the bottom edge. */
 export function LandingFooter() {
   return (
     <footer className='overflow-hidden rounded-t-[32px] bg-inverse text-fg-inverse'>

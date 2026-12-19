@@ -29,14 +29,11 @@ import (
 const (
 	pgExclusionViolation = "23P01"
 
-	// maxConflictNotes keeps one line's error list readable: the first few collisions, then a count.
 	maxConflictNotes = 3
 )
 
 var scheduleColumns = []string{"room_code", "title", "day_of_week", "start_time", "end_time", "semester_start", "semester_end"}
 
-// scheduleItem is one CSV line that passed every check, with the meetings it will create. Its exported
-// fields are what plan_hash covers.
 type scheduleItem struct {
 	Line     int          `json:"line"`
 	RoomID   uuid.UUID    `json:"room_id"`
@@ -45,7 +42,6 @@ type scheduleItem struct {
 	roomCode string
 }
 
-// cancelItem is a booking the academic schedule displaces (BR-23 rule a).
 type cancelItem struct {
 	BookingID     uuid.UUID           `json:"booking_id"`
 	Status        dbgen.BookingStatus `json:"status"`
@@ -72,7 +68,6 @@ func (p schedulePlan) occurrences() int {
 	return n
 }
 
-// CancelPreview is one booking the import would cancel, as shown in the preview.
 type CancelPreview struct {
 	BookingID     uuid.UUID `json:"booking_id"`
 	RoomCode      string    `json:"room_code"`
@@ -81,7 +76,6 @@ type CancelPreview struct {
 	ConflictsWith string    `json:"conflicts_with"`
 }
 
-// SchedulePreview is what the preview step returns; nothing is stored (BR-23).
 type SchedulePreview struct {
 	Rows             int             `json:"rows"`
 	Occurrences      int             `json:"occurrences"`
@@ -90,7 +84,6 @@ type SchedulePreview struct {
 	PlanHash         string          `json:"plan_hash"`
 }
 
-// ScheduleApplyResult is returned when an import is applied.
 type ScheduleApplyResult struct {
 	ImportID          uuid.UUID `json:"import_id"`
 	Rows              int       `json:"rows"`
@@ -98,7 +91,6 @@ type ScheduleApplyResult struct {
 	BookingsCancelled int       `json:"bookings_cancelled"`
 }
 
-// PreviewSchedules parses and plans the file without writing anything.
 func (s *Service) PreviewSchedules(ctx context.Context, actor httpx.Principal, file io.Reader) (SchedulePreview, error) {
 	if !mayImport(actor) {
 		return SchedulePreview{}, httpx.ErrForbidden
@@ -133,9 +125,8 @@ func (s *Service) PreviewSchedules(ctx context.Context, actor httpx.Principal, f
 	return out, nil
 }
 
-// ApplySchedules writes the schedule in one transaction under the room locks, taken in ascending room id
-// so two imports (or an import and a booking) cannot deadlock. planHash must be the one the preview
-// returned for this same file; if anything changed in between nothing is written.
+// ApplySchedules writes the schedule under the room locks, taken in ascending id so two imports
+// cannot deadlock.
 func (s *Service) ApplySchedules(ctx context.Context, actor httpx.Principal, fileName string, file io.Reader, planHash string) (ScheduleApplyResult, error) {
 	if !mayImport(actor) {
 		return ScheduleApplyResult{}, httpx.ErrForbidden
@@ -176,8 +167,8 @@ func (s *Service) ApplySchedules(ctx context.Context, actor httpx.Principal, fil
 		q := s.q.WithTx(tx)
 		now := s.clock.Now()
 
-		// Lock every room of the plan, lowest id first. Bookings take the same lock before they write, so
-		// from here until commit nothing can slip a booking into a slot this import is about to claim.
+		// Bookings take the same lock, so from here on nothing can slip into a slot this import is
+		// about to claim.
 		for _, id := range roomIDs(plan) {
 			if _, err := q.LockRoom(ctx, id); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
@@ -186,7 +177,6 @@ func (s *Service) ApplySchedules(ctx context.Context, actor httpx.Principal, fil
 				return fmt.Errorf("locking room: %w", err)
 			}
 		}
-		// Plan again under the locks: this is the plan that gets written.
 		fresh, err := planSchedules(ctx, q, table, importer.OrgUnitID, now, s.opts.MaxWeeks)
 		if err != nil {
 			return err
@@ -208,8 +198,6 @@ func (s *Service) ApplySchedules(ctx context.Context, actor httpx.Principal, fil
 			return err
 		}
 
-		// The displaced bookings go first: their slots are held by the booking exclusion constraint, not
-		// the schedule one, but cancelling first keeps the order of events readable in the history.
 		for _, c := range fresh.Cancels {
 			if err := s.cancelForImport(ctx, q, actor, c, now); err != nil {
 				return err
@@ -241,7 +229,6 @@ func (s *Service) ApplySchedules(ctx context.Context, actor httpx.Principal, fil
 		}
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == pgExclusionViolation {
-			// The constraint is the last line of defence; reaching it means a writer slipped past the lock.
 			return ScheduleApplyResult{}, errPlanChanged
 		}
 		var domain *httpx.CustomDomainError
@@ -256,8 +243,6 @@ func (s *Service) ApplySchedules(ctx context.Context, actor httpx.Principal, fil
 	return result, nil
 }
 
-// cancelForImport cancels one booking, records who and why in its history and tells its owner; it runs
-// inside the import's transaction, so none of the three can exist without the others.
 func (s *Service) cancelForImport(ctx context.Context, q *dbgen.Queries, actor httpx.Principal, c cancelItem, now time.Time) error {
 	reason := "Jadwal akademik: " + c.ConflictsWith
 	n, err := q.CancelBookingForImport(ctx, dbgen.CancelBookingForImportParams{
@@ -277,7 +262,6 @@ func (s *Service) cancelForImport(ctx context.Context, q *dbgen.Queries, actor h
 	}); err != nil {
 		return fmt.Errorf("recording cancellation of booking %s: %w", c.BookingID, err)
 	}
-	// No violation points: the requester did nothing wrong (BR-23).
 	return s.notifier.ToUser(ctx, q, c.requesterID, notifications.Message{
 		Type: notifications.TypeBookingCancelled, Title: "Booking dibatalkan",
 		Body: fmt.Sprintf("Booking %s pada %s-%s WIB dibatalkan karena jadwal akademik: %s.",
@@ -286,15 +270,12 @@ func (s *Service) cancelForImport(ctx context.Context, q *dbgen.Queries, actor h
 	}, now)
 }
 
-// RollbackResult is returned by a rollback.
 type RollbackResult struct {
 	ID                 uuid.UUID `json:"id"`
 	Status             string    `json:"status"`
 	DeletedOccurrences int64     `json:"deleted_occurrences"`
 }
 
-// Rollback removes the meetings of a schedule import that have not started yet. Bookings the import
-// cancelled are not brought back; to replace a semester's schedule, roll back and import again (BR-23).
 func (s *Service) Rollback(ctx context.Context, actor httpx.Principal, id uuid.UUID) (RollbackResult, error) {
 	if !mayImport(actor) {
 		return RollbackResult{}, httpx.ErrForbidden
@@ -344,21 +325,17 @@ func (s *Service) Rollback(ctx context.Context, actor httpx.Principal, id uuid.U
 	return result, nil
 }
 
-// roomRef is a room a CSV line refers to.
 type roomRef struct {
 	id     uuid.UUID
 	active bool
 }
 
-// planSchedules checks every line, expands it into meetings and measures it against what already
-// occupies the rooms. It never writes, so preview and apply share it (BR-23).
 func planSchedules(ctx context.Context, q *dbgen.Queries, t *Table, orgUnitID uuid.UUID, now time.Time, maxWeeks int) (schedulePlan, error) {
 	plan := schedulePlan{Rows: len(t.Rows)}
 	addError := func(line int, col, msg string) {
 		plan.Errors = append(plan.Errors, RowError{Line: line, Column: col, Message: msg})
 	}
 
-	// 1. Each line on its own: columns, dates and times.
 	type parsed struct {
 		row  scheduleRow
 		bad  bool
@@ -376,7 +353,6 @@ func planSchedules(ctx context.Context, q *dbgen.Queries, t *Table, orgUnitID uu
 		lines = append(lines, p)
 	}
 
-	// 2. Rooms.
 	codeList := make([]string, 0, len(codes))
 	for c := range codes {
 		codeList = append(codeList, c)
@@ -407,7 +383,6 @@ func planSchedules(ctx context.Context, q *dbgen.Queries, t *Table, orgUnitID uu
 		}
 	}
 
-	// 3. Meetings per line, and collisions between lines of the same file (rule c).
 	meetings := make(map[*parsed][]occurrence, len(lines))
 	type entry struct {
 		line       int
@@ -452,7 +427,6 @@ func planSchedules(ctx context.Context, q *dbgen.Queries, t *Table, orgUnitID uu
 		}
 	}
 
-	// 4. What is already in the rooms: schedules and live bookings in the span the file covers.
 	var ids []uuid.UUID
 	var from, to time.Time
 	seenRoom := map[uuid.UUID]bool{}
@@ -490,7 +464,6 @@ func planSchedules(ctx context.Context, q *dbgen.Queries, t *Table, orgUnitID uu
 		booksOf[b.RoomID] = append(booksOf[b.RoomID], b)
 	}
 
-	// 5. The rules of BR-23, line by line.
 	cancelSeen := map[uuid.UUID]bool{}
 	var cancels []cancelItem
 	for _, p := range lines {
@@ -561,7 +534,6 @@ func planSchedules(ctx context.Context, q *dbgen.Queries, t *Table, orgUnitID uu
 	return plan, nil
 }
 
-// conflictNote collects the collisions of one kind on one line into a single readable error.
 type conflictNote struct {
 	n       int
 	example string
@@ -586,9 +558,6 @@ func (c conflictNote) message(prefix string) string {
 	return msg + "."
 }
 
-// overlapping returns the items that intersect o. items are ordered by start and, within one room, do not
-// overlap each other (the exclusion constraints guarantee that), so their ends are ordered too and a
-// binary search finds the first candidate.
 func overlapping[T any](items []T, span func(T) (time.Time, time.Time), o occurrence) []T {
 	i := sort.Search(len(items), func(i int) bool { _, end := span(items[i]); return end.After(o.Start) })
 	var out []T
@@ -602,7 +571,6 @@ func overlapping[T any](items []T, span func(T) (time.Time, time.Time), o occurr
 	return out
 }
 
-// roomIDs lists the distinct rooms of a plan in ascending id order, the order locks are taken in.
 func roomIDs(p schedulePlan) []uuid.UUID {
 	seen := map[uuid.UUID]bool{}
 	var ids []uuid.UUID
@@ -616,7 +584,7 @@ func roomIDs(p schedulePlan) []uuid.UUID {
 	return ids
 }
 
-// hashSchedulePlan fingerprints the plan so apply can tell the database moved since the preview.
+// hashSchedulePlan fingerprints the plan, so apply can tell the database moved since the preview.
 func hashSchedulePlan(fileSHA string, p schedulePlan) string {
 	h := sha256.New()
 	if err := json.NewEncoder(h).Encode(struct {

@@ -13,11 +13,8 @@ export type DataColumn<T> = {
   key: string
   header: string
   cell: (row: T) => React.ReactNode
-  /** Shown as the card title on mobile instead of a labelled line (one column at most). */
   primary?: boolean
-  /** Not shown as a labelled line on mobile (e.g. an actions column rendered at the card's end). */
   actions?: boolean
-  /** Keeps the header of an `actions` column visible instead of screen-reader only. */
   showHeader?: boolean
   className?: string
 }
@@ -26,18 +23,13 @@ type ResponsiveDataListProps<T> = {
   rows: readonly T[]
   columns: readonly DataColumn<T>[]
   rowKey: (row: T) => string
-  /** Caption read by screen readers; hidden visually. */
   caption: string
-  /** Forces a layout; by default a table from 768 px up and cards below. */
   layout?: 'table' | 'cards'
-  /** Makes rows selectable: click or Enter/Space. Controls in an `actions` column do not trigger it. */
   onRowClick?: (row: T) => void
-  /** Highlights the selected row. */
   isRowActive?: (row: T) => boolean
   className?: string
 }
 
-/** A table on desktop that turns into a stack of cards on mobile, so no page scrolls sideways. */
 export function ResponsiveDataList<T>({
   rows,
   columns,

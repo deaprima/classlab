@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// wibAt is a moment on a day in WIB, e.g. wibAt(tue, "07:45:00").
 func wibAt(date, hms string) time.Time {
 	t, err := time.Parse(time.RFC3339, date+"T"+hms+"+07:00")
 	if err != nil {
@@ -19,13 +18,11 @@ func wibAt(date, hms string) time.Time {
 	return t
 }
 
-// setNow moves the injected clock to a moment on a day in WIB.
 func (e *env) setNow(date, hms string) {
 	e.t.Helper()
 	e.clock.Set(wibAt(date, hms))
 }
 
-// roomQR reads the QR code and token of a room straight from the database.
 func (e *env) roomQR(roomID string) (code, token string) {
 	e.t.Helper()
 	if err := e.pool.QueryRow(e.t.Context(), "SELECT code, qr_token FROM rooms WHERE id = $1", roomID).Scan(&code, &token); err != nil {
@@ -43,14 +40,11 @@ func (e *env) checkIn(token, code, qr string) response {
 	return e.do("POST", "/api/v1/check-in", map[string]string{"room_code": code, "qr_token": qr}, opts...)
 }
 
-// approvedIn inserts a DISETUJUI booking of the student in a fresh room, bypassing the request rules.
 func (e *env) approvedIn(roomID, student, start, end string) string {
 	e.t.Helper()
 	return e.insertBooking(roomID, student, "DISETUJUI", "Fixture", start, end)
 }
 
-// inUse brings a fresh approved booking (Tuesday 08:00-10:00) of the student to BERLANGSUNG through the API and
-// leaves the clock at the moment of check-in.
 func (e *env) inUse(roomID, student string) string {
 	e.t.Helper()
 	id := e.approvedIn(roomID, student, at(tue, "08:00"), at(tue, "10:00"))
@@ -60,7 +54,6 @@ func (e *env) inUse(roomID, student string) string {
 	return id
 }
 
-// postPhotoForm sends a multipart request and checks the response against the contract. token "" is anonymous.
 func (e *env) postPhotoForm(token, path string, fields map[string]string, photo *photoPart) response {
 	e.t.Helper()
 	req, raw, rec := e.sendPhotoForm(token, path, fields, photo)
@@ -68,7 +61,6 @@ func (e *env) postPhotoForm(token, path string, fields map[string]string, photo 
 	return response{rec}
 }
 
-// sendPhotoForm is postPhotoForm without the contract check, for provoking a 500 the contract does not describe.
 func (e *env) sendPhotoForm(token, path string, fields map[string]string, photo *photoPart) (*http.Request, []byte, *httptest.ResponseRecorder) {
 	e.t.Helper()
 	var buf bytes.Buffer
@@ -111,7 +103,6 @@ func (e *env) checkOut(token, bookingID string, fields map[string]string, photo 
 
 func goodPhoto() *photoPart { return &photoPart{"kondisi.jpg", "image/jpeg", jpegBytes(0)} }
 
-// The window is [start - 15 min, start + 15 min], judged from the server clock, edges included (BR-11).
 func TestCheckInWindowBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -164,7 +155,6 @@ func TestCheckInResult(t *testing.T) {
 		t.Errorf("previous_checkout = %v; want null for a room nobody left yet", body["previous_checkout"])
 	}
 
-	// The history records who did it; the stored time is the server's.
 	var actor, from, to string
 	if err := e.pool.QueryRow(t.Context(),
 		"SELECT actor_id::text, from_status::text, to_status::text FROM booking_events WHERE booking_id = $1 AND to_status = 'BERLANGSUNG'", id).Scan(&actor, &from, &to); err != nil {
@@ -203,7 +193,6 @@ func TestCheckInRejections(t *testing.T) {
 		check(name, tok, code, qr, http.StatusForbidden, "FORBIDDEN")
 	}
 
-	// A booking that is not approved cannot be checked in: waiting, rejected, cancelled.
 	for _, status := range []string{"MENUNGGU", "DITOLAK", "DIBATALKAN"} {
 		r := e.freshRoom()
 		e.insertBooking(r, mahasiswaA, status, "Fixture", at(tue, "08:00"), at(tue, "10:00"))
@@ -213,7 +202,6 @@ func TestCheckInRejections(t *testing.T) {
 		}
 	}
 
-	// The owner succeeds once; a second scan finds nothing left to check in.
 	mustStatus(t, e.checkIn(owner, code, qr), http.StatusOK)
 	if res := e.checkIn(owner, code, qr); res.Code != http.StatusConflict || res.errorCode() != "NO_ELIGIBLE_BOOKING" {
 		t.Errorf("second check-in: %d %s; want 409 NO_ELIGIBLE_BOOKING", res.Code, res.errorCode())
@@ -233,7 +221,6 @@ func upper(s string) string {
 	return string(b)
 }
 
-// A booking in another room is not eligible with this room's QR, and neither is one on another day.
 func TestCheckInNeedsTheBookedRoom(t *testing.T) {
 	e := newEnv(t)
 	booked, other := e.freshRoom(), e.freshRoom()
@@ -244,7 +231,6 @@ func TestCheckInNeedsTheBookedRoom(t *testing.T) {
 	if res := e.checkIn(e.login(mahasiswaA).accessToken, code, qr); res.Code != http.StatusConflict || res.errorCode() != "NO_ELIGIBLE_BOOKING" {
 		t.Errorf("other room's QR: %d %s; want 409 NO_ELIGIBLE_BOOKING", res.Code, res.errorCode())
 	}
-	// A QR token that belongs to another room does not open this one.
 	_, otherQR := e.roomQR(other)
 	bookedCode, _ := e.roomQR(booked)
 	if res := e.checkIn(e.login(mahasiswaA).accessToken, bookedCode, otherQR); res.errorCode() != "QR_INVALID" {
@@ -252,7 +238,6 @@ func TestCheckInNeedsTheBookedRoom(t *testing.T) {
 	}
 }
 
-// When the user has a later booking in the room the error says when its window opens (brief section 6.2).
 func TestCheckInTellsTheNextWindow(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()
@@ -273,7 +258,6 @@ func TestCheckInTellsTheNextWindow(t *testing.T) {
 	}
 }
 
-// Organisations check in like students (brief section 3; C1 in the task list).
 func TestOrganisationCanCheckIn(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()
@@ -287,14 +271,13 @@ func TestOrganisationCanCheckIn(t *testing.T) {
 	}
 }
 
-// A user with two back-to-back bookings whose windows are both open checks into the earlier one.
 func TestCheckInPicksTheEarliestOpenWindow(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()
 	first := e.approvedIn(room, mahasiswaA, at(tue, "08:00"), at(tue, "08:20"))
 	second := e.approvedIn(room, mahasiswaA, at(tue, "08:20"), at(tue, "09:30"))
 	code, qr := e.roomQR(room)
-	e.setNow(tue, "08:10:00") // both windows are open: 08:00 + 15 min = 08:15, 08:20 - 15 min = 08:05
+	e.setNow(tue, "08:10:00")
 
 	mustStatus(t, e.checkIn(e.login(mahasiswaA).accessToken, code, qr), http.StatusOK)
 	if e.bookingStatus(first) != "BERLANGSUNG" || e.bookingStatus(second) != "DISETUJUI" {

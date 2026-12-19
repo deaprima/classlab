@@ -19,7 +19,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 const originalAuthAdapter = authClient.defaults.adapter
 
-/** An SSE response that sends `text` and then stays open, like the real stream. */
 function sseResponse(text: string) {
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -44,7 +43,6 @@ const notification = {
 
 async function setup() {
   const queryClient = new QueryClient()
-  // Seed queries so invalidation can be observed.
   queryClient.setQueryData(queryKeys.bookings.list({}), { data: [] })
   queryClient.setQueryData(queryKeys.notifications.list({}), { data: [] })
   const hook = await renderHook(() => useNotificationStream(), {

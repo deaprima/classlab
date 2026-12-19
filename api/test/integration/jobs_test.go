@@ -19,7 +19,6 @@ func (e *env) jobRunner() *jobs.Runner {
 	return app.NewJobRunner(e.cfg, e.pool, slog.New(slog.NewTextHandler(io.Discard, nil)), e.clock)
 }
 
-// runJobs moves the clock to a moment and runs every step once, as the real runner does each minute.
 func (e *env) runJobs(r *jobs.Runner, date, hms string) jobs.Result {
 	e.t.Helper()
 	e.setNow(date, hms)
@@ -40,7 +39,6 @@ func (e *env) violationPoints(student string) int {
 	return e.countRows("SELECT COALESCE(SUM(points), 0)::int FROM violations WHERE user_id = $1", e.userIDOf(student))
 }
 
-// Booking approved, nobody came: TIDAK_HADIR as soon as the window has closed, with two points (BR-13 a).
 func TestNoShowJob(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -79,7 +77,6 @@ func TestNoShowJob(t *testing.T) {
 		t.Error("the student was not told once")
 	}
 
-	// A second run does nothing: no second violation, event or notification (BR-13).
 	events := e.eventCount(id)
 	if res := e.runJobs(r, tue, "08:16:00"); res.NoShows != 0 {
 		t.Errorf("second run: %+v; want nothing", res)
@@ -88,7 +85,6 @@ func TestNoShowJob(t *testing.T) {
 		t.Error("a second run repeated the effects")
 	}
 
-	// The slot is free again from the next valid time (BR-01).
 	mustStatus(t, e.postBooking(e.login(mahasiswaB).accessToken, room, at(tue, "09:00"), at(tue, "10:00"), nil), http.StatusCreated)
 }
 
@@ -101,7 +97,6 @@ func (e *env) roomOfBooking(id string) string {
 	return room
 }
 
-// In use and never closed: TANPA_CHECKOUT once end_at + 15 minutes has passed, with one point (BR-13 b).
 func TestMissedCheckoutJob(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -135,7 +130,6 @@ func TestMissedCheckoutJob(t *testing.T) {
 	}
 }
 
-// Enough points block new requests for BLOCK_DAYS, announced once; existing approved bookings stay (BR-14, #11).
 func TestViolationsBlockTheStudent(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -177,7 +171,6 @@ func TestViolationsBlockTheStudent(t *testing.T) {
 		t.Errorf("/auth/me = %v; want 6 points and the block", me.json())
 	}
 
-	// Annulling a violation takes its points away; the block itself is lifted by the administrator.
 	var first string
 	if err := e.pool.QueryRow(t.Context(), "SELECT id::text FROM violations WHERE booking_id = $1", ids[0]).Scan(&first); err != nil {
 		t.Fatal(err)
@@ -189,21 +182,18 @@ func TestViolationsBlockTheStudent(t *testing.T) {
 	mustStatus(t, e.do("PATCH", "/api/v1/users/"+student, map[string]any{"clear_booking_block": true}, bearer(e.adminToken())), http.StatusOK)
 	mustStatus(t, e.postBooking(tok, e.freshRoom(), at(wed, "13:00"), at(wed, "14:00"), nil), http.StatusCreated)
 
-	// Running again later does not announce the block a second time.
 	e.runJobs(r, tue, "08:30:00")
 	if n := e.notificationCount(student, "BOOKING_BLOCKED"); n != 1 {
 		t.Errorf("%d BOOKING_BLOCKED notifications after another run; want 1", n)
 	}
 }
 
-// Waiting past expires_at: KEDALUWARSA with no points, slot and quota released (BR-22, #14).
 func TestPendingRequestsExpire(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Business.MaxActiveBookings = 1 })
 	r := e.jobRunner()
 	room := e.freshRoom()
 	student := e.login(mahasiswaA).accessToken
 
-	// Filed at 2026-10-14 10:00 for next week: it waits 24 hours.
 	id := idOf(e.postBooking(student, room, at(tue, "08:00"), at(tue, "10:00"), nil))
 	if id == "" {
 		t.Fatal("could not file the request")
@@ -222,7 +212,6 @@ func TestPendingRequestsExpire(t *testing.T) {
 	if res := e.runJobs(r, "2026-10-15", "10:00:00"); res.Expired != 0 || e.bookingStatus(id) != "MENUNGGU" {
 		t.Fatalf("at expires_at: %+v, status %s; want still waiting", res, e.bookingStatus(id))
 	}
-	// Past expires_at but before the job has run, the approver cannot decide any more.
 	e.setNow("2026-10-15", "10:00:01")
 	if res := e.action(e.tuToken(), id, "approve", nil); res.Code != http.StatusConflict || res.errorCode() != "INVALID_STATE" {
 		t.Errorf("approving a request past expires_at: %d %s; want 409 INVALID_STATE", res.Code, res.errorCode())
@@ -243,7 +232,6 @@ func TestPendingRequestsExpire(t *testing.T) {
 		t.Error("the student was not told")
 	}
 
-	// Slot and quota are free again: the same student files again, and another student takes the same slot.
 	student = e.login(mahasiswaA).accessToken
 	mustStatus(t, e.postBooking(student, e.freshRoom(), at(wed, "08:00"), at(wed, "10:00"), nil), http.StatusCreated)
 	mustStatus(t, e.postBooking(e.login(mahasiswaB).accessToken, room, at(tue, "08:00"), at(tue, "10:00"), nil), http.StatusCreated)
@@ -257,7 +245,6 @@ func TestPendingRequestsExpire(t *testing.T) {
 	}
 }
 
-// A request that starts within the day expires at its start rather than a day later (BR-22).
 func TestPendingRequestExpiresAtItsStartWhenSooner(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -272,7 +259,6 @@ func TestPendingRequestExpiresAtItsStartWhenSooner(t *testing.T) {
 	}
 }
 
-// A multi-date request expires as one, and its owner hears about it once (BR-22, BR-27).
 func TestGroupExpiresTogether(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -303,7 +289,6 @@ func TestGroupExpiresTogether(t *testing.T) {
 	}
 }
 
-// Reminders appear at the right time, once, and not for bookings they no longer concern (BR-28, #20).
 func TestReminders(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -313,13 +298,11 @@ func TestReminders(t *testing.T) {
 	inUse := e.approvedIn(e.freshRoom(), orgID, at(tue, "13:00"), at(tue, "15:00"))
 	code, qr := e.roomQR(e.roomOfBooking(inUse))
 
-	// Before the window opens there is nothing.
 	e.runJobs(r, tue, "12:44:59")
 	if n := e.countRows("SELECT count(*) FROM notifications WHERE type LIKE 'REMINDER_%'"); n != 0 {
 		t.Fatalf("%d reminders before the window opened; want none", n)
 	}
 
-	// The window opens at 12:45: one reminder each for the bookings still approved.
 	mustStatus(t, e.do("POST", "/api/v1/bookings/"+cancelled+"/cancel", nil, bearer(e.login(mahasiswaB).accessToken)), http.StatusOK)
 	e.runJobs(r, tue, "12:45:00")
 	e.runJobs(r, tue, "12:45:30")
@@ -329,11 +312,9 @@ func TestReminders(t *testing.T) {
 			e.reminders(notYet, "REMINDER_CHECKIN"), e.reminders(inUse, "REMINDER_CHECKIN"), e.reminders(cancelled, "REMINDER_CHECKIN"))
 	}
 
-	// The organisation checks in; the student does not.
 	e.setNow(tue, "12:55:00")
 	mustStatus(t, e.checkIn(e.orgToken(), code, qr), http.StatusOK)
 
-	// Five minutes before the window closes (13:15): the last call goes to those who have not checked in.
 	e.runJobs(r, tue, "13:09:59")
 	if e.reminders(notYet, "REMINDER_CHECKIN_LAST") != 0 {
 		t.Error("the last-call reminder came too early")
@@ -344,7 +325,6 @@ func TestReminders(t *testing.T) {
 		t.Errorf("last-call reminders = %d, %d, %d; want 1, 0, 0", e.reminders(notYet, "REMINDER_CHECKIN_LAST"), e.reminders(inUse, "REMINDER_CHECKIN_LAST"), e.reminders(cancelled, "REMINDER_CHECKIN_LAST"))
 	}
 
-	// Ten minutes before the end: the check-out reminder, only for the booking in use.
 	e.runJobs(r, tue, "14:49:59")
 	if e.reminders(inUse, "REMINDER_CHECKOUT") != 0 {
 		t.Error("the check-out reminder came too early")
@@ -355,7 +335,6 @@ func TestReminders(t *testing.T) {
 		t.Errorf("check-out reminders = %d, %d; want 1, 0", e.reminders(inUse, "REMINDER_CHECKOUT"), e.reminders(notYet, "REMINDER_CHECKOUT"))
 	}
 
-	// The reminders reach the right person, with the booking as reference.
 	var user, refType string
 	if err := e.pool.QueryRow(t.Context(), "SELECT user_id::text, ref_type FROM notifications WHERE type = 'REMINDER_CHECKOUT' AND ref_id = $1", inUse).Scan(&user, &refType); err != nil {
 		t.Fatal(err)
@@ -370,7 +349,6 @@ func TestReminders(t *testing.T) {
 	}
 }
 
-// A booking checked out before the reminder time is not reminded to check out.
 func TestNoCheckoutReminderAfterCheckout(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -384,7 +362,6 @@ func TestNoCheckoutReminderAfterCheckout(t *testing.T) {
 	}
 }
 
-// Two instances running at the same time handle each booking once (BR-13, #10).
 func TestJobsWithTwoInstances(t *testing.T) {
 	e := newEnv(t)
 	const perStudent = 4
@@ -413,11 +390,9 @@ func TestJobsWithTwoInstances(t *testing.T) {
 	}
 	wg.Wait()
 
-	// Whatever the split between the instances, every booking was handled exactly once.
 	if total[0]+total[1] > len(ids) {
 		t.Errorf("instances reported %d and %d; together more than the %d bookings", total[0], total[1], len(ids))
 	}
-	// A further run picks up anything an instance skipped because the other held its row.
 	if res := e.runJobs(a, tue, "08:31:00"); total[0]+total[1]+res.NoShows != len(ids) {
 		t.Errorf("handled %d + %d + %d; want %d in all", total[0], total[1], res.NoShows, len(ids))
 	}
@@ -441,7 +416,6 @@ func TestJobsWithTwoInstances(t *testing.T) {
 	}
 }
 
-// A row someone else is working on is left alone, not waited for and not touched (FOR UPDATE SKIP LOCKED).
 func TestJobsSkipLockedRows(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -449,7 +423,6 @@ func TestJobsSkipLockedRows(t *testing.T) {
 	free := e.approvedIn(e.freshRoom(), mahasiswaB, at(tue, "08:00"), at(tue, "10:00"))
 	e.setNow(tue, "08:30:00")
 
-	// Another transaction (say a cancellation) holds the first booking.
 	tx, err := e.pool.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)

@@ -14,9 +14,6 @@ type Pool struct {
 	*pgxpool.Pool
 }
 
-// New creates a new PostgreSQL connection pool. lockTimeout bounds how long any statement waits for a
-// row lock: without it one stuck transaction would queue every booking for that room behind it until
-// the pool of connections is used up. A statement that gives up fails with SQLSTATE 55P03.
 func New(ctx context.Context, connString string, lockTimeout time.Duration) (*Pool, error) {
 	cfg, err := pgxpool.ParseConfig(connString)
 	if err != nil {
@@ -34,7 +31,6 @@ func New(ctx context.Context, connString string, lockTimeout time.Duration) (*Po
 		return nil, fmt.Errorf("creating db pool: %w", err)
 	}
 
-	// Verify connectivity
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if err := pool.Ping(pingCtx); err != nil {
@@ -45,7 +41,6 @@ func New(ctx context.Context, connString string, lockTimeout time.Duration) (*Po
 	return &Pool{Pool: pool}, nil
 }
 
-// WithTx executes the provided fn inside a database transaction.
 func (p *Pool) WithTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	tx, err := p.Begin(ctx)
 	if err != nil {

@@ -9,7 +9,6 @@ import (
 	"classlab/api/internal/roomtypes"
 )
 
-// initialPolicies mirrors the values migration 000006 inserts (brief BR-20).
 func initialPolicies() map[string]roomtypes.Policy {
 	both := []httpx.Role{httpx.RoleMahasiswa, httpx.RoleOrganisasi}
 	return map[string]roomtypes.Policy{
@@ -21,9 +20,6 @@ func initialPolicies() map[string]roomtypes.Policy {
 	}
 }
 
-// TestDecideApprovalFollowsTheBriefTable walks every requester role against every room type and several
-// point totals. The expected outcome is written out per case from the brief's table, not computed by the
-// code under test.
 func TestDecideApprovalFollowsTheBriefTable(t *testing.T) {
 	roles := []httpx.Role{httpx.RoleMahasiswa, httpx.RoleOrganisasi, httpx.RoleTU, httpx.RoleKalab, httpx.RoleOB, httpx.RoleAdmin}
 	types := []string{"KELAS", "LAB", "AUDITORIUM", "RUANG_UJIAN", "RUANG_SIDANG"}
@@ -39,7 +35,6 @@ func TestDecideApprovalFollowsTheBriefTable(t *testing.T) {
 	manual := func(r ManualReason) outcome { return outcome{mode: ModeManual, reason: r} }
 	denied := outcome{err: ErrRoleNotAllowed}
 
-	// want[role][type] gives the outcome for a requester with `pts` points.
 	want := func(role httpx.Role, typ string, pts int) outcome {
 		switch role {
 		case httpx.RoleMahasiswa:
@@ -51,7 +46,7 @@ func TestDecideApprovalFollowsTheBriefTable(t *testing.T) {
 				return manual(ReasonViolationHistory)
 			case "AUDITORIUM":
 				return denied
-			default: // LAB, RUANG_UJIAN, RUANG_SIDANG
+			default:
 				return manual(ReasonRoomPolicy)
 			}
 		case httpx.RoleOrganisasi:
@@ -59,7 +54,7 @@ func TestDecideApprovalFollowsTheBriefTable(t *testing.T) {
 				return denied
 			}
 			return manual(ReasonOrganization)
-		default: // staff do not book
+		default:
 			return denied
 		}
 	}
@@ -87,7 +82,7 @@ func TestDecideApprovalHonoursTheConfiguredPointLimit(t *testing.T) {
 	}{
 		{1, 0, true, ""},
 		{1, 1, false, ReasonViolationHistory},
-		{3, 2, true, ""},                      // fewer than the limit
+		{3, 2, true, ""},
 		{3, 3, false, ReasonViolationHistory}, // exactly the limit is not fewer
 		{0, 0, false, ReasonRoomPolicy},       // zero switches auto-approval off for everyone
 		{-1, 0, false, ReasonRoomPolicy},
@@ -104,8 +99,6 @@ func TestDecideApprovalHonoursTheConfiguredPointLimit(t *testing.T) {
 }
 
 func TestDecideApprovalReadsThePolicyNotTheTypeName(t *testing.T) {
-	// A LAB switched to AUTO_IF_ELIGIBLE by an administrator is approved like a classroom; a classroom
-	// switched to ALWAYS_MANUAL is not. Nothing in the decision looks at the type's name.
 	lab := initialPolicies()["LAB"]
 	lab.ApprovalPolicy = "AUTO_IF_ELIGIBLE"
 	got, _ := DecideApproval(ApprovalInput{Requester: httpx.RoleMahasiswa, Policy: lab, AutoApproveMaxPoints: 1})
@@ -118,7 +111,6 @@ func TestDecideApprovalReadsThePolicyNotTheTypeName(t *testing.T) {
 	if got.Mode != ModeManual || got.Reason != ReasonRoomPolicy {
 		t.Errorf("KELAS set to ALWAYS_MANUAL: %+v, want MANUAL/ROOM_POLICY", got)
 	}
-	// Letting organisations book a sidang room is a policy change too.
 	sidang := initialPolicies()["RUANG_SIDANG"]
 	sidang.RequesterRoles = append(sidang.RequesterRoles, httpx.RoleOrganisasi)
 	got, err := DecideApproval(ApprovalInput{Requester: httpx.RoleOrganisasi, Policy: sidang, AutoApproveMaxPoints: 1})
@@ -155,7 +147,6 @@ func TestNormalizeDetailsAcceptsOnlyWhatTheTypeDefines(t *testing.T) {
 			t.Errorf("%s: problems = %v, want one on details", name, problems)
 		}
 	}
-	// The MVP defines no extra fields for any type, so any key is refused and named.
 	_, problems := normalizeDetails("LAB", []byte(`{"dosen_pendamping":"Dr. X","penguji":1}`))
 	if len(problems) != 1 || problems[0].Message == "" {
 		t.Fatalf("problems = %v", problems)

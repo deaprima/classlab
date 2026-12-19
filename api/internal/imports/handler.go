@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// formOverheadBytes covers multipart boundaries and the small text fields around the file.
 const formOverheadBytes = 64 << 10
 
 type Handler struct {
@@ -23,8 +22,6 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Routes must be mounted behind httpx.Authenticate and httpx.RequirePasswordChanged. TU and
-// administrators only; the service re-checks.
 func (h *Handler) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(httpx.RequireRoles(httpx.RoleTU, httpx.RoleAdmin))
@@ -54,15 +51,13 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// upload is a multipart form already read into memory and bounded.
 type upload struct {
 	file     []byte
 	fileName string
 	fields   map[string]string
 }
 
-// readUpload reads the multipart body without letting the standard library spool it to a temporary
-// file: the CSV is never written to disk (BR-23, BR-24). Fields other than "file" are short text.
+// readUpload keeps the CSV in memory: it is never written to disk (BR-23, BR-24).
 func readUpload(w http.ResponseWriter, r *http.Request, maxFileBytes int64) (upload, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxFileBytes+formOverheadBytes)
 	mr, err := r.MultipartReader()
@@ -82,7 +77,7 @@ func readUpload(w http.ResponseWriter, r *http.Request, maxFileBytes int64) (upl
 
 		switch part.FormName() {
 		case "file":
-			// One byte more than allowed lets the parser report "too large" instead of silently truncating.
+			// One byte more than allowed lets the parser report "too large" instead of truncating.
 			data, err := io.ReadAll(io.LimitReader(part, maxFileBytes+1))
 			if err != nil {
 				return upload{}, httpx.NewCustomError(http.StatusBadRequest, "BAD_REQUEST", "File tidak dapat dibaca.", nil, err)
@@ -102,7 +97,6 @@ func readUpload(w http.ResponseWriter, r *http.Request, maxFileBytes int64) (upl
 	return up, nil
 }
 
-// sanitizeFileName keeps only the base name and a safe length; it is shown in the history, nothing more.
 func sanitizeFileName(name string) string {
 	for i := len(name) - 1; i >= 0; i-- {
 		if name[i] == '/' || name[i] == '\\' {
@@ -116,7 +110,6 @@ func sanitizeFileName(name string) string {
 	return name
 }
 
-// users serves POST /imports/users: a preview with ?dry_run=true, otherwise the apply.
 func (h *Handler) users(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 
@@ -142,12 +135,10 @@ func (h *Handler) users(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	// The response carries temporary passwords, so it must never be cached or replayed.
 	w.Header().Set("Cache-Control", "no-store")
 	httpx.JSON(w, http.StatusOK, result)
 }
 
-// schedules serves POST /imports/schedules: a preview with ?dry_run=true, otherwise the apply.
 func (h *Handler) schedules(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 
@@ -175,7 +166,6 @@ func (h *Handler) schedules(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, result)
 }
 
-// rollback serves POST /imports/{id}/rollback.
 func (h *Handler) rollback(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 

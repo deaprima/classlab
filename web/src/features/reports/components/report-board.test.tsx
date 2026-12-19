@@ -31,7 +31,6 @@ vi.mock('@/components/layout/page', () => ({
     </div>
   ),
 }))
-// The drawer and the form have their own tests.
 vi.mock('./report-detail-sheet', () => ({ ReportDetailSheet: () => null }))
 vi.mock('./report-form-dialog', () => ({ ReportFormDialog: () => null }))
 

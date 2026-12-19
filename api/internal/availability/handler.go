@@ -19,7 +19,6 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Check serves GET /availability. Every authenticated role may read it.
 func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 	start, err := httpx.ParseTimeParam(r, "start_at")
 	if err != nil {
@@ -58,7 +57,6 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, httpx.DataResponse[[]RoomAvailability]{Data: items})
 }
 
-// Timeline serves GET /rooms/{id}/schedule.
 func (h *Handler) Timeline(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {

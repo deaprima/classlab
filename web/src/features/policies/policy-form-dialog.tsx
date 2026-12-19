@@ -47,7 +47,6 @@ import {
   policyFormSchema,
 } from './schema'
 
-/** Edit the policy of one room type. Content mounts only while open, so it starts from the saved values. */
 export function PolicyFormDialog({
   policy,
   onClose,

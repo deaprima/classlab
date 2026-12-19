@@ -4,14 +4,12 @@ SELECT id, org_unit_id, identifier, name, email, role, is_active, booking_blocke
 FROM users
 WHERE id = $1;
 
--- Credentials lookup is the only query that returns password_hash.
 -- name: GetUserForLogin :one
 SELECT id, org_unit_id, identifier, name, email, password_hash, role, is_active, booking_blocked_until,
        pic_name, pic_phone, must_change_password, created_at, updated_at
 FROM users
 WHERE identifier = $1;
 
--- The current password is checked against this hash when a user changes it.
 -- name: GetPasswordHash :one
 SELECT password_hash FROM users WHERE id = $1;
 
@@ -48,7 +46,6 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
 RETURNING id, org_unit_id, identifier, name, email, role, is_active, booking_blocked_until,
           pic_name, pic_phone, must_change_password, created_at, updated_at;
 
--- clear_booking_block is a flag because "leave unchanged" and "set to NULL" cannot both be NULL.
 -- name: UpdateUser :one
 UPDATE users SET
   name           = COALESCE(sqlc.narg(name), name),
@@ -63,7 +60,6 @@ WHERE id = sqlc.arg(id)
 RETURNING id, org_unit_id, identifier, name, email, role, is_active, booking_blocked_until,
           pic_name, pic_phone, must_change_password, created_at, updated_at;
 
--- Used by change-password and reset-password; must_change_password says who chose the new password.
 -- name: SetUserPassword :exec
 UPDATE users SET password_hash = $2, must_change_password = $3, updated_at = $4 WHERE id = $1;
 
@@ -75,15 +71,13 @@ ON CONFLICT (identifier) DO NOTHING;
 -- name: CountActiveUsersByIdentifiers :one
 SELECT count(*) FROM users WHERE identifier = ANY(sqlc.arg(identifiers)::text[]) AND is_active;
 
--- Taken before an account change that could remove the last administrator, so two such changes made
--- at the same moment cannot each see "the other one is still there".
+-- Taken before a change that could remove the last administrator, so two cannot race.
 -- name: LockAdminGuard :exec
 SELECT pg_advisory_xact_lock(hashtextextended('admin-guard', 0));
 
 -- name: CountActiveAdmins :one
 SELECT count(*) FROM users WHERE role = 'ADMIN' AND is_active;
 
--- Row lock for changes that read the account first (before-state for the audit log, last-admin check).
 -- name: LockUser :one
 SELECT id, org_unit_id, identifier, name, email, role, is_active, booking_blocked_until,
        pic_name, pic_phone, must_change_password, created_at, updated_at

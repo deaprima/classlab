@@ -20,13 +20,11 @@ export function SignIn() {
         </p>
       </div>
       <UserAuthForm redirectTo={redirect} />
-      {/* Narrow screens: under the button instead of crowding the header. */}
       <NoAccount align='center' className='self-center lg:hidden' />
     </SplitAuthLayout>
   )
 }
 
-/** "Belum punya akun?": opens the explanation that TU creates accounts, there is no self sign-up. */
 function NoAccount({
   className,
   align = 'end',

@@ -15,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Log is the API representation of one audit line.
 type Log struct {
 	ID              uuid.UUID       `json:"id"`
 	ActorID         *uuid.UUID      `json:"actor_id"`
@@ -52,8 +51,6 @@ func NewService(pool *db.Pool) *Service {
 	return &Service{q: dbgen.New(pool)}
 }
 
-// List is open to administrators only; other roles can write audit lines through their actions but
-// never read them (brief section 3).
 func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter) ([]Log, int64, error) {
 	if actor.Role != httpx.RoleAdmin {
 		return nil, 0, httpx.ErrForbidden

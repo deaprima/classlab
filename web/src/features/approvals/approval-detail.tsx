@@ -16,7 +16,6 @@ import { useDownloadLetter } from './api'
 import { DecisionButtons } from './decision-buttons'
 import { MANUAL_REASON_LABELS, expiryLabel } from './rules'
 
-/** The "Alasan Manual" pill: why the system did not approve this request by itself. */
 export function ReasonPill({ reason }: { reason: Booking['manual_reason'] }) {
   if (!reason) return null
   return (
@@ -39,11 +38,9 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 type ApprovalDetailProps = {
   bookingId: string
   now: Date
-  /** Called after a decision went through, so a popup can close. */
   onDecided?: () => void
 }
 
-/** "Detail Pengajuan" (Figma): what the approver needs to decide, and the two buttons that decide. */
 export function ApprovalDetail({
   bookingId,
   now,

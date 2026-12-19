@@ -4,7 +4,6 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { QrScanner } from './qr-scanner'
 
-/** A real MediaStream (a canvas feed) so <video> can play it; `stop` is spied to check cleanup. */
 function fakeStream() {
   const canvas = document.createElement('canvas')
   canvas.width = 640
@@ -87,7 +86,6 @@ describe('QrScanner', () => {
     await expect
       .element(screen.getByRole('alert'))
       .toHaveTextContent('Itu bukan QR check-in ClassLab.')
-    // Still live: the camera was not released.
     fake.stops.forEach((s) => expect(s).not.toHaveBeenCalled())
     fake.done()
   })

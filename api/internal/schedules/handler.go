@@ -18,7 +18,6 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register mounts the schedule routes on a router that is already behind httpx.Authenticate.
 func (h *Handler) Register(r chi.Router) {
 	r.Use(httpx.RequireRoles(httpx.RoleTU, httpx.RoleKalab, httpx.RoleAdmin))
 	r.Post("/", h.create)

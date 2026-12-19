@@ -1,10 +1,4 @@
-// Package jobs runs the scheduled work of the booking lifecycle (brief BR-13): bookings nobody showed up for,
-// bookings nobody checked out of, requests that waited too long, reminders, and the removal of old files.
-//
-// Every step is idempotent and safe with several instances running: it selects the booking rows it acts on
-// with FOR UPDATE SKIP LOCKED inside the transaction that changes them, so a row is never handled twice and
-// a row someone else is working on (a cancellation, a check-in, another instance) is left for the next tick.
-// RunOnce takes the time as an argument so tests drive it with an injected clock.
+// Package jobs runs the scheduled work of the booking lifecycle (BR-13).
 package jobs
 
 import (
@@ -27,14 +21,11 @@ import (
 )
 
 const (
-	// batchSize bounds how many rows one transaction locks, so a backlog is worked off in short transactions.
 	batchSize = 200
 
-	// purgeEvery is how often the file purge runs (BR-13 c: daily).
 	purgeEvery = 24 * time.Hour
 )
 
-// Settings are the BR-11 to BR-28 values the jobs read from configuration.
 type Settings struct {
 	CheckinEarly        time.Duration // BR-11
 	CheckinLate         time.Duration // BR-11, BR-13 a
@@ -47,7 +38,6 @@ type Settings struct {
 	Purge               attachments.PurgePolicy
 }
 
-// Result counts what one run did.
 type Result struct {
 	NoShows         int
 	MissedCheckouts int
@@ -73,9 +63,7 @@ func New(pool *db.Pool, clk clock.Clock, notifier *notifications.Notifier, files
 	return &Runner{pool: pool, q: dbgen.New(pool), clock: clk, notifier: notifier, files: files, settings: settings, log: log}
 }
 
-// RunOnce does one pass of every step at the given time. The status changes come first, so a booking that
-// just stopped being approved or in use is not reminded about. The first failing step ends the run with its
-// error; the steps already done stay done, and the failed one is retried by the next tick.
+// Status changes come before reminders, so a booking that just ended is not reminded about.
 func (r *Runner) RunOnce(ctx context.Context, now time.Time) (Result, error) {
 	var res Result
 	var err error
@@ -98,8 +86,6 @@ func (r *Runner) RunOnce(ctx context.Context, now time.Time) (Result, error) {
 	return res, nil
 }
 
-// Run calls RunOnce every interval until ctx ends. A failed run is logged and retried at the next tick:
-// housekeeping must never take the server down.
 func (r *Runner) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -125,11 +111,10 @@ func (r *Runner) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// due is a locked booking a step is about to change.
 type due = dbgen.LockNoShowsRow
 
-// batches calls fetch inside a fresh transaction until it returns nothing, passing each locked batch to
-// handle in the same transaction. Rows that handle changes leave the selection, which is what ends the loop.
+// batches handles locked rows in one transaction per batch until fetch returns nothing. handle must
+// move its rows out of the selection, or the loop never ends.
 func (r *Runner) batches(ctx context.Context, fetch func(q *dbgen.Queries) ([]due, error), handle func(q *dbgen.Queries, rows []due) error) (int, error) {
 	total := 0
 	for {
@@ -157,8 +142,8 @@ func (r *Runner) batches(ctx context.Context, fetch func(q *dbgen.Queries) ([]du
 	}
 }
 
-// wholeGroups drops the rows at the end of a full batch that belong to a multi-date request cut in the
-// middle, so the request is handled whole in the next batch and its owner gets one notification (BR-27).
+// wholeGroups leaves a multi-date request cut by the batch limit for the next batch, so its owner
+// gets one notification (BR-27).
 func wholeGroups(rows []due) []due {
 	if len(rows) < batchSize || !rows[len(rows)-1].GroupID.Valid {
 		return rows
@@ -171,7 +156,6 @@ func wholeGroups(rows []due) []due {
 	return rows[:keep]
 }
 
-// systemEvent records a change of status made by the system: no actor (brief 4.1).
 func systemEvent(ctx context.Context, q *dbgen.Queries, id uuid.UUID, from, to dbgen.BookingStatus, reason string, now time.Time) error {
 	if err := q.SystemSetBookingStatus(ctx, dbgen.SystemSetBookingStatusParams{ID: id, Status: to, Now: now}); err != nil {
 		return fmt.Errorf("updating booking status: %w", err)
@@ -185,12 +169,10 @@ func systemEvent(ctx context.Context, q *dbgen.Queries, id uuid.UUID, from, to d
 	return nil
 }
 
-// slotText renders a booking's slot for people, e.g. "20/10/2026 13:00-15:00 WIB".
 func slotText(start, end time.Time) string {
 	return fmt.Sprintf("%s-%s WIB", clock.ToWIB(start).Format("02/01/2006 15:04"), clock.ToWIB(end).Format("15:04"))
 }
 
-// markNoShows: DISETUJUI past the check-in window becomes TIDAK_HADIR with violation points (BR-13 a).
 func (r *Runner) markNoShows(ctx context.Context, now time.Time) (int, error) {
 	return r.batches(ctx,
 		func(q *dbgen.Queries) ([]due, error) {
@@ -222,7 +204,6 @@ func (r *Runner) markNoShows(ctx context.Context, now time.Time) (int, error) {
 		})
 }
 
-// markMissedCheckouts: BERLANGSUNG past end_at + grace becomes TANPA_CHECKOUT with a point (BR-13 b).
 func (r *Runner) markMissedCheckouts(ctx context.Context, now time.Time) (int, error) {
 	return r.batches(ctx,
 		func(q *dbgen.Queries) ([]due, error) {
@@ -258,8 +239,6 @@ func (r *Runner) markMissedCheckouts(ctx context.Context, now time.Time) (int, e
 		})
 }
 
-// expireRequests: MENUNGGU past expires_at becomes KEDALUWARSA, without points (BR-22). A multi-date request
-// expires together and its owner is told once.
 func (r *Runner) expireRequests(ctx context.Context, now time.Time) (int, error) {
 	return r.batches(ctx,
 		func(q *dbgen.Queries) ([]due, error) {
@@ -279,7 +258,6 @@ func (r *Runner) expireRequests(ctx context.Context, now time.Time) (int, error)
 					return err
 				}
 			}
-			// One notification per request: the first row stands for its group.
 			notified := map[uuid.UUID]bool{}
 			for i, b := range rows {
 				if b.GroupID.Valid {
@@ -313,13 +291,10 @@ func (r *Runner) expireRequests(ctx context.Context, now time.Time) (int, error)
 		})
 }
 
-// sendReminders creates the in-app reminders of BR-28. Each is unique per (user, type, booking): the select
-// leaves out bookings already reminded, and the unique index is the safeguard behind it.
 func (r *Runner) sendReminders(ctx context.Context, now time.Time) (int, error) {
 	s := r.settings
 	total := 0
 
-	// REMINDER_CHECKIN: the check-in window is open and the booking has not been checked in.
 	n, err := r.remindCheckin(ctx, now, notifications.TypeReminderCheckin, now.Add(-s.CheckinLate), now.Add(s.CheckinEarly),
 		"Check-in sudah dibuka", func(code string, start time.Time) string {
 			return fmt.Sprintf("Anda dapat check-in di %s untuk booking pukul %s WIB dengan memindai QR di pintu.", code, clock.ToWIB(start).Format("15:04"))
@@ -329,7 +304,6 @@ func (r *Runner) sendReminders(ctx context.Context, now time.Time) (int, error) 
 		return total, err
 	}
 
-	// REMINDER_CHECKIN_LAST: the window closes in ReminderCheckinLast and the booking is still not checked in.
 	n, err = r.remindCheckin(ctx, now, notifications.TypeReminderCheckinLast, now.Add(-s.CheckinLate), now.Add(-s.CheckinLate+s.ReminderCheckinLast),
 		"Check-in hampir ditutup", func(code string, start time.Time) string {
 			return fmt.Sprintf("Check-in untuk %s ditutup pukul %s WIB. Setelah itu booking dilepas dan dihitung sebagai tidak hadir.",
@@ -340,7 +314,6 @@ func (r *Runner) sendReminders(ctx context.Context, now time.Time) (int, error) 
 		return total, err
 	}
 
-	// REMINDER_CHECKOUT: the booking is in use and ends within ReminderCheckout.
 	for {
 		count := 0
 		err := r.pool.WithTx(ctx, func(tx pgx.Tx) error {
@@ -375,7 +348,6 @@ func (r *Runner) sendReminders(ctx context.Context, now time.Time) (int, error) 
 	}
 }
 
-// remindCheckin sends one check-in reminder type to approved bookings whose start_at is in [from, to].
 func (r *Runner) remindCheckin(ctx context.Context, now time.Time, typ string, from, to time.Time, title string, body func(code string, start time.Time) string) (int, error) {
 	total := 0
 	for {
@@ -409,8 +381,6 @@ func (r *Runner) remindCheckin(ctx context.Context, now time.Time, typ string, f
 	}
 }
 
-// purgeIfDue removes old files once a day (BR-13 c). The time of the last purge is kept in memory: after a
-// restart the purge simply runs again, which costs one cheap query.
 func (r *Runner) purgeIfDue(ctx context.Context, now time.Time) (int, error) {
 	r.mu.Lock()
 	needed := r.lastPurge.IsZero() || now.Sub(r.lastPurge) >= purgeEvery
@@ -428,7 +398,6 @@ func (r *Runner) purgeIfDue(ctx context.Context, now time.Time) (int, error) {
 	return n, nil
 }
 
-// PurgeFiles deletes the files past their retention and the orphans, regardless of when it last ran.
 func (r *Runner) PurgeFiles(ctx context.Context, now time.Time) (int, error) {
 	n, err := r.files.PurgeExpired(ctx, now, r.settings.Purge, batchSize)
 	if err != nil {

@@ -6,11 +6,9 @@ type DayChipsProps = {
   days: readonly string[]
   value: string
   onChange: (day: string) => void
-  /** Days that cannot be picked (before today). */
   disabledBefore?: string
 }
 
-/** A row of day chips: "Rab 21", "Kam 22", ... The selected one is the black pill. */
 export function DayChips({
   days,
   value,
@@ -54,11 +52,9 @@ export function DayChips({
 type SlotChipsProps = {
   slots: readonly DaySlot[]
   range: { start: string; end: string } | null
-  /** Called with the clicked free slot; omit for a display-only list. */
   onPick?: (time: string) => void
 }
 
-/** The slots of a day as chips (Figma "Detail Ruang"): free, used, past, and the picked range. */
 export function SlotChips({ slots, range, onPick }: SlotChipsProps) {
   return (
     <ul className='flex flex-wrap gap-2'>

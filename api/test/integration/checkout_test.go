@@ -36,7 +36,6 @@ func TestCheckOutSuccess(t *testing.T) {
 		t.Errorf("%d check-out events by the student; want 1", n)
 	}
 
-	// The photo is a re-encoded JPEG served to its owner and to OB, who verifies rooms.
 	photo := b["checkout_attachment_id"].(string)
 	for name, tok := range map[string]string{"owner": student, "OB": e.obToken(), "ADMIN": e.adminToken()} {
 		got := e.do("GET", "/api/v1/attachments/"+photo, nil, bearer(tok))
@@ -83,7 +82,6 @@ func TestCheckOutValidation(t *testing.T) {
 		t.Error("a refused check-out left traces")
 	}
 
-	// It is not a multipart request at all.
 	if res := e.do("POST", "/api/v1/bookings/"+id+"/check-out", map[string]string{"condition": "NORMAL"}, bearer(student)); res.Code != http.StatusBadRequest {
 		t.Errorf("JSON body: %d; want 400", res.Code)
 	}
@@ -124,8 +122,6 @@ func TestCheckOutRemovesMetadataFromThePhoto(t *testing.T) {
 	}
 }
 
-// A room left with a problem gets a report in the same transaction, using the same photo, and its approvers
-// are told (BR-12).
 func TestCheckOutWithAProblemFilesAReport(t *testing.T) {
 	e := newEnv(t)
 	tuUser, kalabUser := e.userIDOf(tuID), e.userIDOf(kalabID)
@@ -170,7 +166,6 @@ func TestCheckOutWithAProblemFilesAReport(t *testing.T) {
 			t.Errorf("%s: the other manager got %d REPORT_CREATED; want 0", tc.typ, n)
 		}
 
-		// The approver reads the report and the photo like any other report of their type.
 		tok := e.tuToken()
 		if tc.typ == "LAB" {
 			tok = e.kalabToken()
@@ -180,7 +175,6 @@ func TestCheckOutWithAProblemFilesAReport(t *testing.T) {
 	}
 }
 
-// The booking, its history, the photo, the report and the notification succeed or fail together.
 func TestCheckOutIsAtomic(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()
@@ -227,11 +221,9 @@ func TestCheckOutIsAtomic(t *testing.T) {
 		repair(tc.table)
 	}
 
-	// With everything repaired the same request goes through.
 	mustStatus(t, e.checkOut(student, id, map[string]string{"condition": "ADA_MASALAH", "note": "Rusak"}, goodPhoto()), http.StatusOK)
 }
 
-// rawCheckOut is checkOut without the contract check, for provoking a 500 that the contract does not describe.
 func (e *env) rawCheckOut(token, bookingID string, fields map[string]string, photo *photoPart) response {
 	e.t.Helper()
 	_, _, rec := e.sendPhotoForm(token, "/api/v1/bookings/"+bookingID+"/check-out", fields, photo)
@@ -266,7 +258,6 @@ func TestCheckOutAccessAndState(t *testing.T) {
 		t.Fatalf("a refused check-out changed the booking to %s", e.bookingStatus(id))
 	}
 
-	// Only a booking in use can be checked out of.
 	owner := e.login(mahasiswaA).accessToken
 	for _, status := range []string{"MENUNGGU", "DISETUJUI", "DITOLAK", "DIBATALKAN", "TIDAK_HADIR", "KEDALUWARSA"} {
 		other := e.insertBooking(e.freshRoom(), mahasiswaA, status, "Fixture", at(tue, "13:00"), at(tue, "14:00"))
@@ -275,7 +266,6 @@ func TestCheckOutAccessAndState(t *testing.T) {
 		}
 	}
 
-	// ...and only once.
 	mustStatus(t, e.checkOut(owner, id, fields, goodPhoto()), http.StatusOK)
 	if res := e.checkOut(owner, id, fields, goodPhoto()); res.Code != http.StatusConflict || res.errorCode() != "INVALID_STATE" {
 		t.Errorf("second check-out: %d %s; want 409 INVALID_STATE", res.Code, res.errorCode())
@@ -285,7 +275,6 @@ func TestCheckOutAccessAndState(t *testing.T) {
 	}
 }
 
-// Leaving early frees the rest of the slot for somebody else (BR-12).
 func TestEarlyCheckOutReleasesTheSlot(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()
@@ -303,7 +292,6 @@ func TestEarlyCheckOutReleasesTheSlot(t *testing.T) {
 	mustStatus(t, e.postBooking(other, room, at(tue, "09:30"), at(tue, "11:00"), nil), http.StatusCreated)
 }
 
-// The next person to check in sees how the previous one left the room (BR-11).
 func TestCheckInShowsThePreviousCheckout(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()
@@ -356,7 +344,6 @@ func TestCheckoutFeed(t *testing.T) {
 			t.Errorf("%s sees %v; want %v", name, got, ids)
 		}
 	}
-	// Newest first; OB and ADMIN see every room, TU only KELAS, KALAB only LAB (BR-10).
 	want("OB", ids(e.obToken(), ""), b, a)
 	want("ADMIN", ids(e.adminToken(), ""), b, a)
 	want("TU", ids(e.tuToken(), ""), a)

@@ -6,7 +6,6 @@ import { AdminSchedules } from '@/features/admin/schedules'
 
 const searchSchema = z.object({
   room_id: uuidParam,
-  /** Any day of the week to show. */
   date: dateParam,
 })
 

@@ -4,19 +4,13 @@ import { minutesOfDay, timeFromMinutes, toApiDateTime } from '@/lib/datetime'
 type SlotState = 'free' | 'used' | 'past'
 
 export type DaySlot = {
-  /** Start of the slot, "08:00". */
   time: string
   state: SlotState
-  /** What occupies it, when `used`. */
   item?: TimelineItem
 }
 
 type Hours = { open: string; close: string }
 
-/**
- * The 30-minute slots of one WIB day inside the room's hours, each marked free, used (a lecture
- * schedule or an approved booking covers it) or past. `now` is injected so tests are deterministic.
- */
 export function buildDaySlots(input: {
   date: string
   hours: Hours
@@ -33,7 +27,6 @@ export function buildDaySlots(input: {
     const time = timeFromMinutes(m)
     const start = Date.parse(toApiDateTime(input.date, time))
     const end = start + step * 60_000
-    // Half-open intervals: a lecture ending at 10:00 does not occupy the 10:00 slot.
     const item = input.items.find(
       (i) => Date.parse(i.start_at) < end && Date.parse(i.end_at) > start
     )
@@ -46,11 +39,6 @@ export function buildDaySlots(input: {
   return slots
 }
 
-/**
- * Click behaviour of the slot chips: a first click picks a start (one slot long), a second click
- * on a later free slot stretches the range to include it, but never across a used slot. Any other
- * click starts over from the clicked slot.
- */
 export function pickSlot(
   slots: readonly DaySlot[],
   range: { start: string; end: string } | null,
@@ -79,7 +67,6 @@ export function pickSlot(
   }
 }
 
-/** Whether a slot lies inside the picked range, for highlighting. */
 export function inRange(
   time: string,
   range: { start: string; end: string } | null
@@ -89,10 +76,6 @@ export function inRange(
   return m >= minutesOfDay(range.start) && m < minutesOfDay(range.end)
 }
 
-/**
- * Click on a slot of a day that may already have a picked range: the same single slot toggles off,
- * anything else follows `pickSlot`. Returns the new range of that day, or null for none.
- */
 export function selectSlot(
   slots: readonly DaySlot[],
   current: { start: string; end: string } | null,

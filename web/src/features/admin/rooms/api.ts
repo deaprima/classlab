@@ -13,14 +13,14 @@ import {
 } from '@/lib/api-types'
 import { queryKeys } from '@/lib/query-keys'
 
-// Rooms appear in availability, timelines, booking and report forms: refresh all of them.
 function invalidateRooms(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: queryKeys.rooms.all })
   queryClient.invalidateQueries({ queryKey: queryKeys.availability.all })
 }
 
-// onError is only passed through when given: an explicit undefined would replace the default toast
-// handler, since TanStack Query merges mutation options with a spread.
+// onError is only passed through when given: an explicit undefined would
+// replace the default toast handler, since TanStack Query merges mutation
+// options with a spread.
 type MutationOptions = {
   onSuccess?: () => void
   onError?: (e: unknown) => void
@@ -54,7 +54,6 @@ export function useUpdateRoom(options: MutationOptions = {}) {
   })
 }
 
-/** Soft delete (BR-07). A room with upcoming active bookings answers 409 ROOM_HAS_ACTIVE_BOOKINGS. */
 export function useDeleteRoom(options: MutationOptions = {}) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -71,7 +70,6 @@ export function useDeleteRoom(options: MutationOptions = {}) {
   })
 }
 
-/** Issues a new token; the old one stops working at once (check-in with it answers QR_INVALID). */
 export function useRotateRoomQr(options: MutationOptions = {}) {
   const queryClient = useQueryClient()
   return useMutation({

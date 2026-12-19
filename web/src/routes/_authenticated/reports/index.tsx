@@ -11,9 +11,7 @@ const searchSchema = z.object({
     .optional()
     .catch(undefined),
   room_id: uuidParam,
-  /** Board filter by room type (managers). */
   type: z.enum(ROOM_TYPES).optional().catch(undefined),
-  /** Open detail panel; notifications link here. */
   report: uuidParam,
 })
 

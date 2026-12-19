@@ -79,7 +79,6 @@ const STEPS: {
   },
 ]
 
-/** Cara kerja: one day in a room as a timeline; each row slides in as it scrolls into view. */
 export function HowItWorks() {
   return (
     <section
@@ -136,7 +135,6 @@ function BentoCard({
   )
 }
 
-/** Fitur: the bento. Each card carries a small piece of the real interface rather than an icon. */
 export function Features() {
   return (
     <section
@@ -258,7 +256,6 @@ const ROLES = [
   },
 ] as const
 
-/** Peran: six numbered cards. */
 export function Roles() {
   return (
     <section
@@ -316,7 +313,6 @@ const RULES = [
   },
 ] as const
 
-/** Aturan main: the five numbers that matter, counting up on their way into view. */
 export function Rules() {
   return (
     <section
@@ -352,7 +348,6 @@ export function Rules() {
   )
 }
 
-/** CTA: one white card; the button is Primary because Accent is already spent in the hero. */
 export function Cta() {
   return (
     <section aria-labelledby='cta-title' className={cn(SECTION_X, 'py-24')}>

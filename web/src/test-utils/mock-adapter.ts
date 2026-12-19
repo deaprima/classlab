@@ -11,7 +11,6 @@ type Handler = (
   config: InternalAxiosRequestConfig
 ) => MockReply | Promise<MockReply>
 
-/** Axios adapter that answers from `handler` instead of the network, with axios' own error semantics. */
 export function mockAdapter(handler: Handler): AxiosAdapter {
   return async (config) => {
     const { status, data } = await handler(config)

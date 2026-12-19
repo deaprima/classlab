@@ -133,7 +133,6 @@ const getPasswordHash = `-- name: GetPasswordHash :one
 SELECT password_hash FROM users WHERE id = $1
 `
 
-// The current password is checked against this hash when a user changes it.
 func (q *Queries) GetPasswordHash(ctx context.Context, id uuid.UUID) (string, error) {
 	row := q.db.QueryRow(ctx, getPasswordHash, id)
 	var password_hash string
@@ -209,7 +208,6 @@ type GetUserForLoginRow struct {
 	UpdatedAt           time.Time          `json:"updated_at"`
 }
 
-// Credentials lookup is the only query that returns password_hash.
 func (q *Queries) GetUserForLogin(ctx context.Context, identifier string) (GetUserForLoginRow, error) {
 	row := q.db.QueryRow(ctx, getUserForLogin, identifier)
 	var i GetUserForLoginRow
@@ -316,8 +314,7 @@ const lockAdminGuard = `-- name: LockAdminGuard :exec
 SELECT pg_advisory_xact_lock(hashtextextended('admin-guard', 0))
 `
 
-// Taken before an account change that could remove the last administrator, so two such changes made
-// at the same moment cannot each see "the other one is still there".
+// Taken before a change that could remove the last administrator, so two cannot race.
 func (q *Queries) LockAdminGuard(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockAdminGuard)
 	return err
@@ -347,7 +344,6 @@ type LockUserRow struct {
 	UpdatedAt           time.Time          `json:"updated_at"`
 }
 
-// Row lock for changes that read the account first (before-state for the audit log, last-admin check).
 func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (LockUserRow, error) {
 	row := q.db.QueryRow(ctx, lockUser, id)
 	var i LockUserRow
@@ -416,7 +412,6 @@ type SetUserPasswordParams struct {
 	UpdatedAt          time.Time `json:"updated_at"`
 }
 
-// Used by change-password and reset-password; must_change_password says who chose the new password.
 func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error {
 	_, err := q.db.Exec(ctx, setUserPassword,
 		arg.ID,
@@ -470,7 +465,6 @@ type UpdateUserRow struct {
 	UpdatedAt           time.Time          `json:"updated_at"`
 }
 
-// clear_booking_block is a flag because "leave unchanged" and "set to NULL" cannot both be NULL.
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error) {
 	row := q.db.QueryRow(ctx, updateUser,
 		arg.Name,

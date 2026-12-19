@@ -14,7 +14,6 @@ type Block = {
   label: string
 }
 
-// Sample day, only to show how the schedule reads: dark = in use, orange = requested, empty = free.
 const LANES: { room: string; blocks: Block[] }[] = [
   {
     room: 'R-301',
@@ -43,7 +42,6 @@ const LANES: { room: string; blocks: Block[] }[] = [
 const pct = (time: string) =>
   ((minutesOfDay(time) - OPEN) / (CLOSE - OPEN)) * 100
 
-/** "Pita jadwal": three rooms across the day. The orange line is the real time, clamped to the hours shown. */
 export function ScheduleStrip({ className }: { className?: string }) {
   const [ref, seen] = useInView<HTMLDivElement>(0.3)
   const now = useNow(30_000)
@@ -56,7 +54,6 @@ export function ScheduleStrip({ className }: { className?: string }) {
       className={cn('rounded-3xl border bg-card p-5 sm:p-6', className)}
     >
       <div className='grid grid-cols-[3.5rem_1fr] gap-x-3 sm:grid-cols-[4.5rem_1fr]'>
-        {/* Hour labels */}
         <span />
         <div className='relative mb-2 h-5'>
           {HOURS.map((h) => (
@@ -70,7 +67,6 @@ export function ScheduleStrip({ className }: { className?: string }) {
           ))}
         </div>
 
-        {/* Room names */}
         <div className='flex flex-col gap-2'>
           {LANES.map((lane) => (
             <span
@@ -82,7 +78,6 @@ export function ScheduleStrip({ className }: { className?: string }) {
           ))}
         </div>
 
-        {/* Lanes, with the "now" line laid over all of them */}
         <div className='relative flex flex-col gap-2'>
           {LANES.map((lane, li) => (
             <div key={lane.room} className='relative h-11 rounded-xl bg-subtle'>
@@ -118,7 +113,6 @@ export function ScheduleStrip({ className }: { className?: string }) {
             className='pointer-events-none absolute inset-y-[-0.25rem] w-px bg-brand transition-[left] duration-[1400ms] ease-out motion-reduce:transition-none'
             style={{ left: seen ? `${nowPct}%` : '0%' }}
           >
-            {/* Near either end the label hangs inward, so it never pokes out of the card. */}
             <span
               className={cn(
                 'absolute bottom-0 inline-flex translate-y-full items-center gap-1.5 rounded-full bg-brand px-2.5 py-0.5 type-label-sm whitespace-nowrap text-on-brand',

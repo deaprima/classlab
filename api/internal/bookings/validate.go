@@ -13,8 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// validateWindow applies the checks of BR-01 that do not depend on the room: ordering, one day, the
-// 30-minute grid and not in the past. Everything is judged in WIB, the zone users read the clock in.
 func validateWindow(start, end, now time.Time) []httpx.ErrorDetail {
 	if start.IsZero() || end.IsZero() {
 		var out []httpx.ErrorDetail
@@ -47,10 +45,6 @@ func validateWindow(start, end, now time.Time) []httpx.ErrorDetail {
 	return out
 }
 
-// validatePolicyWindow applies what depends on the room: the duration and booking-horizon limits of its
-// type (BR-01, BR-20) and its operating hours, which are the room's own when set and the type's default
-// otherwise (BR-29). Hours get their own error code so a client can tell "closed at that time" from a
-// malformed request.
 func validatePolicyWindow(p roomtypes.Policy, roomOpen, roomClose pgtype.Time, start, end, now time.Time) error {
 	st, en := clock.ToWIB(start), clock.ToWIB(end)
 
@@ -82,7 +76,6 @@ func validatePolicyWindow(p roomtypes.Policy, roomOpen, roomClose pgtype.Time, s
 	return nil
 }
 
-// outsideOperatingHours is the 422 OUTSIDE_OPERATING_HOURS response; details carry the effective window.
 func outsideOperatingHours(open, closing int) error {
 	return httpx.NewCustomError(http.StatusUnprocessableEntity, "OUTSIDE_OPERATING_HOURS",
 		fmt.Sprintf("Waktu di luar jam operasional ruang ini (%s-%s WIB).", formatMinute(open), formatMinute(closing)),
@@ -107,8 +100,6 @@ func formatDuration(d time.Duration) string {
 	return fmt.Sprintf("%d menit", int(d/time.Minute))
 }
 
-// tagDetails sets the occurrence number on every detail of a validation problem, so a client can tell which
-// date of a multi-date request it belongs to (BR-27). Errors that are not domain errors pass through.
 func tagDetails(err error, n int) error {
 	var ce *httpx.CustomDomainError
 	if n == 0 || !errors.As(err, &ce) {

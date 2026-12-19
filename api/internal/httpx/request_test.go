@@ -48,8 +48,6 @@ func TestParsePageBounds(t *testing.T) {
 			t.Errorf("%q rejected: %v", ok, err)
 		}
 	}
-	// (page-1)*per_page must fit the int32 OFFSET of the queries: a page beyond the cap used to turn
-	// into a negative offset and a 500.
 	for _, bad := range []string{
 		"page=0", "page=-1", "page=x", "page=10001", "page=2147483648", "page=999999999999",
 		"page=99999999999999999999", "per_page=0", "per_page=101", "per_page=x",

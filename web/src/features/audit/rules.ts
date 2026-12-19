@@ -1,7 +1,6 @@
 import { type AuditLog } from '@/lib/api-types'
 import { addDays, toApiDateTime, todayWib } from '@/lib/datetime'
 
-/** Indonesian names of the actions the API writes (api/internal/audit/actions.go); an unknown one shows as is. */
 const ACTION_LABELS: Record<string, string> = {
   USER_CREATED: 'Buat pengguna',
   USER_UPDATED: 'Ubah pengguna',
@@ -28,7 +27,6 @@ export function actionLabel(action: string): string {
   return ACTION_LABELS[action] ?? action
 }
 
-/** The entity types the API writes, as the filter chips group them. */
 export const ENTITY_GROUPS = [
   { value: 'USER', label: 'Pengguna' },
   { value: 'ROOM', label: 'Ruang' },
@@ -61,7 +59,6 @@ export const RANGE_LABELS: Record<RangeKey, string> = {
   all: 'Semua waktu',
 }
 
-/** The `from` of the chosen range (RFC 3339 with the WIB offset), or undefined for "all". */
 export function rangeStart(key: RangeKey, now: Date): string | undefined {
   if (key === 'all') return undefined
   if (key === 'day')
@@ -70,17 +67,12 @@ export function rangeStart(key: RangeKey, now: Date): string | undefined {
   return toApiDateTime(addDays(todayWib(now), -days), '00:00')
 }
 
-/** Who did it: name, else identifier, else "Sistem" for what the system itself did. */
 export function actorLabel(
   log: Pick<AuditLog, 'actor_name' | 'actor_identifier'>
 ) {
   return log.actor_name ?? log.actor_identifier ?? 'Sistem'
 }
 
-/**
- * The before or after state as readable lines. The API sends free JSON (secrets already masked):
- * an object becomes "key: value" lines, anything else one line, null becomes no lines.
- */
 export function stateLines(value: unknown): string[] {
   if (value === null || value === undefined) return []
   if (typeof value !== 'object') return [String(value)]

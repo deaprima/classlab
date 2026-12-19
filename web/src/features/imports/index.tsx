@@ -24,7 +24,6 @@ const COPY: Record<
   },
 }
 
-/** "Impor CSV" (Figma), one page per kind: the class schedule of a semester, or the student accounts. */
 export function ImportPage({ kind }: { kind: ImportKind }) {
   const copy = COPY[kind]
   return (

@@ -19,7 +19,6 @@ function describeKind(item: ConflictItem): string {
   return 'Kegiatan lain'
 }
 
-/** What occupies a slot: used for availability cards and for 409 BOOKING_CONFLICT details. */
 export function ConflictList({
   items,
   withDate = false,

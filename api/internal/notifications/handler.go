@@ -15,16 +15,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// StreamOptions tunes GET /notifications/stream.
 type StreamOptions struct {
-	// Heartbeat is how often a comment line is sent so proxies and load balancers keep the
-	// connection open.
-	Heartbeat time.Duration
-	// MaxLifetime ends a stream so that it never outlives the access token it was opened with. The
-	// client then reconnects with a fresh token, which also re-checks that the account is still active.
+	Heartbeat   time.Duration
 	MaxLifetime time.Duration
-	// MaxPerUser caps the streams one user may keep open at once (a few tabs and devices are normal).
-	MaxPerUser int
+	MaxPerUser  int
 }
 
 type Handler struct {
@@ -38,8 +32,6 @@ func NewHandler(svc *Service, hub *Hub, opts StreamOptions, log *slog.Logger) *H
 	return &Handler{svc: svc, hub: hub, opts: opts, log: log}
 }
 
-// Register mounts the routes on a router that is already behind httpx.Authenticate. Every role has
-// notifications, and each user sees only their own.
 func (h *Handler) Register(r chi.Router) {
 	r.Get("/", h.list)
 	r.Get("/stream", h.stream)
@@ -99,20 +91,11 @@ func (h *Handler) readAll(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]int64{"updated": n})
 }
 
-// stream serves Server-Sent Events:
-//
-//	event: ready         {"unread": N}   the stream is live; sent once, after subscribing
-//	event: notification  <Notification>  a new notification for this user (id: is its UUID)
-//	event: resync        {}              the server lost events; refetch GET /notifications
-//	event: reconnect     {}              the server is ending the stream; open a new one
-//
-// The browser EventSource cannot send an Authorization header, so clients read the stream with fetch.
-// Events are not replayed: after any (re)connect the client should list notifications itself.
 func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 	rc := http.NewResponseController(w)
 
-	// The server's WriteTimeout would cut the stream off; a stream needs its own lifetime.
+	// The server's WriteTimeout would cut the stream off.
 	if err := rc.SetWriteDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		h.log.WarnContext(r.Context(), "clearing write deadline for notification stream", slog.String("error", err.Error()))
 	}
@@ -190,7 +173,7 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case id, ok := <-sub.C:
-			if !ok { // dropped for falling behind
+			if !ok {
 				send("resync", "", struct{}{})
 				return
 			}

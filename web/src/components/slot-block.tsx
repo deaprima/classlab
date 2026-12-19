@@ -16,7 +16,6 @@ type SlotBlockProps = {
   className?: string
 }
 
-/** Figma `Slot Block`: one cell of the schedule grid. Status is also written out for screen readers. */
 export function SlotBlock({ status, time, label, className }: SlotBlockProps) {
   return (
     <div

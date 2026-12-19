@@ -20,8 +20,6 @@ import (
 	"classlab/api/internal/maintenance"
 )
 
-// --- per-student booking quota ----------------------------------------------------------------
-
 func TestBookingQuotaPerStudent(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Business.MaxActiveBookings = 5 })
 	a, b := e.login(mahasiswaA).accessToken, e.login(mahasiswaB).accessToken
@@ -48,10 +46,8 @@ func TestBookingQuotaPerStudent(t *testing.T) {
 		t.Errorf("the quota is not about one field, got %v", f)
 	}
 
-	// The limit is per student.
 	mustStatus(t, book(b), http.StatusCreated)
 
-	// Cancelling frees a place; approving does not (an approved booking still holds a room).
 	mustStatus(t, e.action(a, mine[0], "cancel", nil), http.StatusOK)
 	mustStatus(t, book(a), http.StatusCreated)
 	if res := book(a); res.Code != http.StatusConflict {
@@ -62,11 +58,9 @@ func TestBookingQuotaPerStudent(t *testing.T) {
 		t.Errorf("an approved booking must still count: %d; want 409", res.Code)
 	}
 
-	// Rejection frees a place too.
 	mustStatus(t, e.action(tu, mine[2], "reject", map[string]string{"reason": "Dipakai ujian"}), http.StatusOK)
 	mustStatus(t, book(a), http.StatusCreated)
 
-	// Bookings that are over do not count. Student B already holds one live booking.
 	for range 10 {
 		e.insertBooking(e.freshRoom(), mahasiswaB, "DISETUJUI", "Sudah lewat", at("2026-10-10", "08:00"), at("2026-10-10", "09:00"))
 	}
@@ -78,12 +72,10 @@ func TestBookingQuotaPerStudent(t *testing.T) {
 	}
 }
 
-// A booking in progress still holds a place: BERLANGSUNG counts towards the quota like MENUNGGU and DISETUJUI.
 func TestBookingInProgressCountsTowardsTheQuota(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Business.MaxActiveBookings = 2 })
 	tok := e.login(mahasiswaA).accessToken
 
-	// 09:00-12:00 WIB today, so it has not ended at the test clock's 10:00 WIB.
 	e.insertBooking(e.freshRoom(), mahasiswaA, "BERLANGSUNG", "Sedang dipakai", at("2026-10-14", "09:00"), at("2026-10-14", "12:00"))
 	mustStatus(t, e.postBooking(tok, e.freshRoom(), at(tue, "08:00"), at(tue, "09:00"), nil), http.StatusCreated)
 	if res := e.postBooking(tok, e.freshRoom(), at(tue, "10:00"), at(tue, "11:00"), nil); res.Code != http.StatusConflict {
@@ -91,7 +83,6 @@ func TestBookingInProgressCountsTowardsTheQuota(t *testing.T) {
 	}
 }
 
-// A retry of a booking the student already made must return it even when they are at the limit.
 func TestBookingQuotaDoesNotBlockIdempotentRetries(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Business.MaxActiveBookings = 2 })
 	tok := e.login(mahasiswaA).accessToken
@@ -111,7 +102,8 @@ func TestBookingQuotaDoesNotBlockIdempotentRetries(t *testing.T) {
 	}
 }
 
-// Two requests for different rooms hold different room locks, so only the quota lock keeps their count honest.
+// Two requests for different rooms hold different room locks, so only the quota lock keeps their
+// count honest.
 func TestBookingQuotaHoldsUnderConcurrency(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Business.MaxActiveBookings = 5 })
 	tok := e.login(mahasiswaA).accessToken
@@ -154,8 +146,6 @@ func TestBookingQuotaHoldsUnderConcurrency(t *testing.T) {
 	}
 }
 
-// --- request plumbing ----------------------------------------------------------------------------
-
 func TestPageIsCapped(t *testing.T) {
 	e := newEnv(t)
 	admin := bearer(e.adminToken())
@@ -197,7 +187,6 @@ func TestRequestIDFromClientIsValidated(t *testing.T) {
 			t.Errorf("%s: request id %q was accepted; want a generated one", name, got)
 		}
 	}
-	// The same id reaches the error body, so it must be the validated one.
 	res := e.do("GET", "/api/v1/auth/me", nil, withID(strings.Repeat("B", 200)))
 	if id, _ := res.json()["error"].(map[string]any)["request_id"].(string); !strings.HasPrefix(id, "req_") {
 		t.Errorf("error body request_id = %q", id)
@@ -219,7 +208,6 @@ func TestAPIResponsesAreNotCached(t *testing.T) {
 		}
 	}
 
-	// A report photo is served through the attachments endpoint and is never cached (it can show people).
 	rep := e.postReport(tok, e.freshRoom(), "Rusak", &photoPart{"a.png", "image/png", pngBytes(0)})
 	mustStatus(t, rep, http.StatusCreated)
 	photo := e.do("GET", "/api/v1/attachments/"+rep.json()["attachment_id"].(string), nil, bearer(tok))
@@ -230,9 +218,9 @@ func TestAPIResponsesAreNotCached(t *testing.T) {
 
 func TestLoginLogsDoNotContainTheIdentifier(t *testing.T) {
 	e := newEnv(t)
-	typo := "rahasia-passwordku-123" // someone typed their password into the identifier field
+	typo := "rahasia-passwordku-123"
 
-	for range 7 { // the last attempts hit the rate limit, which logs too
+	for range 7 {
 		e.do("POST", "/api/v1/auth/login", map[string]string{"identifier": typo, "password": "x"})
 	}
 	e.do("POST", "/api/v1/auth/login", map[string]string{"identifier": mahasiswaB, "password": "salah-semua"})
@@ -249,8 +237,6 @@ func TestLoginLogsDoNotContainTheIdentifier(t *testing.T) {
 		}
 	}
 }
-
-// --- housekeeping, indexes, locks ----------------------------------------------------------------
 
 func (e *env) insertRefreshToken(userID, hash string, expiresAt time.Time, revoked bool) {
 	e.t.Helper()
@@ -305,7 +291,6 @@ func TestPurgeExpiredRefreshTokens(t *testing.T) {
 		t.Errorf("second purge removed %d (%v); want 0", n, err)
 	}
 
-	// Live sessions are untouched: a real login still refreshes.
 	sess := e.login(mahasiswaA)
 	if _, err := maintenance.PurgeExpiredRefreshTokens(t.Context(), e.pool, e.clock); err != nil {
 		t.Fatal(err)
@@ -371,15 +356,13 @@ func TestMigration000003AddsAndRemovesItsIndexes(t *testing.T) {
 	if n := present(); n != 0 {
 		t.Errorf("%d indexes left after migrating down", n)
 	}
-	run("000003_indexes_for_existing_lookups.down.sql") // down is repeatable
+	run("000003_indexes_for_existing_lookups.down.sql")
 	run("000003_indexes_for_existing_lookups.up.sql")
 	if present() != len(indexes) {
 		t.Errorf("%d of %d indexes present after migrating up again", present(), len(indexes))
 	}
 }
 
-// A statement that cannot get a row lock in time fails with a distinct error, which the API reports
-// as 503 instead of letting requests pile up behind one stuck transaction.
 func TestLockTimeoutBecomesServiceBusy(t *testing.T) {
 	e := newEnv(t)
 	room := e.freshRoom()
@@ -411,7 +394,7 @@ func TestLockTimeoutBecomesServiceBusy(t *testing.T) {
 	}
 	defer func() {
 		if err := waiter.Rollback(t.Context()); err != nil {
-			t.Logf("rolling back the waiter: %v", err) // the failed statement already aborted it
+			t.Logf("rolling back the waiter: %v", err)
 		}
 	}()
 	if _, err := waiter.Exec(t.Context(), "SET LOCAL lock_timeout = '50ms'"); err != nil {
@@ -431,11 +414,6 @@ func TestLockTimeoutBecomesServiceBusy(t *testing.T) {
 	}
 }
 
-// --- last Admin ------------------------------------------------------------------------------------
-
-// Two admins deactivating each other at the same moment would each pass the per-request self check.
-// The test holds the guard lock so the first request is stuck on it, lets "the other admin" win in
-// the meantime, and then checks that the stuck request refuses to remove the last one.
 func TestTheLastAdminCannotBeRemovedByAConcurrentChange(t *testing.T) {
 	e := newEnv(t)
 	aTok := e.login(adminID).accessToken
@@ -453,7 +431,7 @@ func TestTheLastAdminCannotBeRemovedByAConcurrentChange(t *testing.T) {
 	}
 	defer func() {
 		if err := hold.Rollback(t.Context()); err != nil {
-			t.Logf("rollback: %v", err) // already committed below
+			t.Logf("rollback: %v", err)
 		}
 	}()
 	if _, err := hold.Exec(t.Context(), "SELECT pg_advisory_xact_lock(hashtextextended('admin-guard', 0))"); err != nil {
@@ -473,7 +451,6 @@ func TestTheLastAdminCannotBeRemovedByAConcurrentChange(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 
-	// The other Admin's request wins first: A is deactivated.
 	if _, err := hold.Exec(t.Context(), "UPDATE users SET is_active = false WHERE id = $1", aID); err != nil {
 		t.Fatal(err)
 	}
@@ -493,7 +470,6 @@ func TestTheLastAdminCannotBeRemovedByAConcurrentChange(t *testing.T) {
 	}
 }
 
-// Demoting works as long as someone else stays.
 func TestAdminMayBeDemotedWhileAnotherRemains(t *testing.T) {
 	e := newEnv(t)
 	aTok := e.login(adminID).accessToken
@@ -509,8 +485,6 @@ func TestAdminMayBeDemotedWhileAnotherRemains(t *testing.T) {
 	}
 }
 
-// --- notification stream cap ---------------------------------------------------------------------------
-
 func TestNotificationStreamsArePerUserLimited(t *testing.T) {
 	e := newEnv(t)
 	tu, student := e.tuToken(), e.login(mahasiswaA).accessToken
@@ -521,7 +495,7 @@ func TestNotificationStreamsArePerUserLimited(t *testing.T) {
 		if s.status != http.StatusOK {
 			t.Fatalf("stream %d refused with %d; five are allowed", len(open)+1, s.status)
 		}
-		s.nextEvent() // ready
+		s.nextEvent()
 		open = append(open, s)
 	}
 	if s := e.openStream(tu); s.status != http.StatusTooManyRequests {
@@ -531,7 +505,6 @@ func TestNotificationStreamsArePerUserLimited(t *testing.T) {
 		t.Errorf("another user's stream: %d; want 200", s.status)
 	}
 
-	// Closing one frees its place once the server notices the disconnect.
 	open[0].cancel()
 	deadline := time.Now().Add(10 * time.Second)
 	for {

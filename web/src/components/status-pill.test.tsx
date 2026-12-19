@@ -11,7 +11,7 @@ import { BookingStatusBadge } from './status-badge'
 import { StatusPill } from './status-pill'
 
 describe('status mapping', () => {
-  it('maps every booking status to one of the ten Figma pills', () => {
+  it('maps every booking status to one of the ten pills', () => {
     expect(BOOKING_PILL).toEqual({
       MENUNGGU: 'Menunggu',
       DISETUJUI: 'Disetujui',

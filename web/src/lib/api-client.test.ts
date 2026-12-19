@@ -123,7 +123,6 @@ describe('api client', () => {
   })
 
   it('tries the refresh again once when the connection drops', async () => {
-    // The server may have rotated the cookie and lost the answer; a quick retry falls inside its grace.
     let calls = 0
     const refresh: AxiosAdapter = async (config) => {
       calls++

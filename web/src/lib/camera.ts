@@ -1,11 +1,8 @@
-/** Shared by the photo camera and the QR scanner: both open the device camera with `getUserMedia`. */
-
 export type Facing = 'environment' | 'user'
 
 export type CameraFailure =
   'denied' | 'no-camera' | 'busy' | 'interrupted' | 'capture' | 'other'
 
-/** getUserMedia needs a secure context; without it only the file-input fallback works. */
 export function hasLiveCamera(): boolean {
   return (
     typeof navigator !== 'undefined' &&

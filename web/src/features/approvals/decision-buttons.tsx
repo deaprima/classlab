@@ -11,18 +11,13 @@ import { dayShort } from '@/features/my-bookings/format'
 
 type DecisionButtonsProps = {
   booking: Booking
-  /** Dates of the request when it spans several; approving or rejecting decides all of them. */
   dateCount?: number
-  /** The slot is over: approving is no longer possible, rejecting still clears the queue. */
   ended?: boolean
-  /** Called after a decision went through. */
   onDecided?: () => void
-  /** `sm` for a row of a list, `md` for the detail panel. */
   size?: 'sm' | 'md'
   className?: string
 }
 
-/** Tolak and Setujui of a pending request, with the confirmation and the reason dialog they need. */
 export function DecisionButtons({
   booking: b,
   dateCount = 1,

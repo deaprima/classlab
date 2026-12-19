@@ -2,7 +2,6 @@ import { AlertCircle } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { type ConflictItem, ConflictList } from '@/components/conflict-list'
 
-/** A form-level error: a message, optionally with the bookings/schedules that clash (409). */
 export type FormProblem = {
   message: string
   conflicts?: ConflictItem[]

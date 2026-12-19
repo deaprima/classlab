@@ -14,8 +14,6 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(testdb.Run(m)) }
 
-// Reading the policy table needs a real database: an array of an enum type is not something pgx decodes
-// by itself, and a fake would have hidden exactly that.
 func TestStoreReadsTheInitialPoliciesFromTheDatabase(t *testing.T) {
 	store := roomtypes.NewStore(testdb.New(t))
 	ctx := context.Background()
@@ -72,7 +70,6 @@ func TestStoreAuthorisationFollowsTheTableNotTheCode(t *testing.T) {
 		t.Errorf("unknown type: %v, want forbidden", err)
 	}
 
-	// An administrator's change to the policy applies to the very next call: nothing is cached.
 	if _, err := pool.Exec(ctx, `UPDATE room_type_policies SET approver_roles = '{TU,KALAB}' WHERE room_type = 'LAB'`); err != nil {
 		t.Fatal(err)
 	}

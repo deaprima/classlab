@@ -42,7 +42,6 @@ import { ViolationsDialog } from './violations-dialog'
 const route = getRouteApi('/_authenticated/admin/users')
 const ALL = 'ALL'
 
-/** Whether new bookings are blocked right now (points reached the threshold). */
 function isBlocked(user: Pick<User, 'booking_blocked_until'>): boolean {
   return (
     !!user.booking_blocked_until &&

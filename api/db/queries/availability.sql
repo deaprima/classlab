@@ -1,5 +1,4 @@
--- Half-open ranges [start, end): two ranges overlap iff each starts before the other ends,
--- so 08:00-10:00 and 10:00-12:00 do not collide (BR-02).
+-- Half-open ranges: back-to-back bookings do not collide (BR-02).
 
 -- name: ListSchedulesOverlapping :many
 SELECT id, room_id, title, start_at, end_at

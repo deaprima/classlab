@@ -8,17 +8,13 @@ import { Main } from './main'
 
 type PageProps = {
   title: string
-  /** Title in the Top Bar when it differs from the heading (Dashboard vs "Hai, Nisrina"). */
   barTitle?: string
   description?: ReactNode
-  /** Buttons shown next to the title; on mobile they become a bar fixed to the bottom. */
   actions?: ReactNode
-  /** Beside the title on the right, e.g. a clock; stays in the header on mobile too. */
   aside?: ReactNode
   children: ReactNode
 }
 
-/** Top Bar, then the page header (title and subtitle), then the content. */
 export function Page({
   title,
   barTitle,
@@ -27,8 +23,6 @@ export function Page({
   aside,
   children,
 }: PageProps) {
-  // The Top Bar already shows the title on desktop. With nothing else in the header it would be said
-  // twice, so the heading stays for screen readers and for mobile (whose bar has no title).
   const repeatsBar = !description && !actions && !barTitle
   return (
     <>
@@ -66,7 +60,6 @@ export function Page({
               data-slot='page-actions'
               className={cn(
                 'flex flex-wrap gap-2',
-                // Mobile: a sticky action bar (Check-in mobile frame in Figma) that clears the iOS home bar.
                 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:flex-nowrap max-md:border-t max-md:bg-surface max-md:p-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))] max-md:*:flex-1'
               )}
             >

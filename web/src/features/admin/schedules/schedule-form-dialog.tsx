@@ -91,7 +91,6 @@ function ScheduleFormContent({
       end_time: editing ? toWibTime(editing.end_at) : '10:00',
       source: 'AKADEMIK',
       repeat: false,
-      // One semester of weekly classes by default.
       until: addDays(date, 15 * 7),
     },
   })

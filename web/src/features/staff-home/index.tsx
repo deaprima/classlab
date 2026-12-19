@@ -43,7 +43,6 @@ import {
 } from './rules'
 
 const QUEUE_LIMIT = 4
-// The queue is folded by request (BR-27), so a few more rows than shown are loaded.
 const QUEUE_LOAD = 20
 
 type StaffRole = 'TU' | 'KALAB' | 'ADMIN' | 'OB'
@@ -74,7 +73,6 @@ const COPY: Record<
   },
 }
 
-/** Beranda of every role: the requesters' Dashboard, or the staff overview below. */
 export function Home() {
   const role = useAuthStore((s) => s.auth.user?.role)
   if (!role) return null
@@ -82,7 +80,6 @@ export function Home() {
   return <StaffHome role={role} />
 }
 
-/** The time in big digits with today's date under it, in WIB; it alone re-renders every second. */
 function LiveClock() {
   const now = useNow(1000)
   return (
@@ -100,7 +97,6 @@ function LiveClock() {
   )
 }
 
-/** Counts shown as a number, or a dash while loading and when the request failed. */
 const num = (value: number | undefined) =>
   value === undefined ? '–' : value.toLocaleString('id-ID')
 
@@ -110,7 +106,6 @@ function StaffHome({ role }: { role: StaffRole }) {
   const now = useNow(60_000)
   const copy = COPY[role]
 
-  // TU and Kalab see the room types they approve; Admin and OB see every room.
   const types = useMemo<RoomType[] | undefined>(() => {
     if (role !== 'TU' && role !== 'KALAB') return undefined
     return (policies.data ?? [])
@@ -123,7 +118,6 @@ function StaffHome({ role }: { role: StaffRole }) {
     start_at: new Date(minute).toISOString(),
     end_at: new Date(minute + 60_000).toISOString(),
   })
-  // TU and Kalab wait for their room types; until then nothing is counted.
   const scoped =
     availability.data && (types || !(role === 'TU' || role === 'KALAB'))
       ? availability.data
@@ -320,7 +314,6 @@ function ObStats({
   )
 }
 
-/** "Perlu Persetujuan": the first pending requests, decided right here. */
 function ApprovalQueue({ role }: { role: 'TU' | 'KALAB' | 'ADMIN' }) {
   const now = useNow(60_000)
   const queue = useBookings({ status: 'MENUNGGU', per_page: QUEUE_LOAD })
@@ -388,7 +381,6 @@ function ApprovalQueue({ role }: { role: 'TU' | 'KALAB' | 'ADMIN' }) {
   )
 }
 
-/** OB's list: the latest check-outs of today and how each room was left. */
 function CheckoutQueue({ now }: { now: Date }) {
   const range = useMemo(() => todayRange(now), [now])
   const checkouts = useCheckouts({ ...range, per_page: 100 })

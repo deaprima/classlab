@@ -2,15 +2,12 @@ import { cn } from '@/lib/utils'
 
 type BentoCardProps = {
   title?: React.ReactNode
-  /** Right-aligned control next to the title (Figma `Show Action`). */
   action?: React.ReactNode
-  /** `subtle` sits on a card and uses bg/subtle (Figma `Style`). */
   tone?: 'default' | 'subtle'
   className?: string
   children: React.ReactNode
 }
 
-/** Figma `Card`: radius 2xl, padding 20, gap 16, title row, then the `Content` slot. */
 export function BentoCard({
   title,
   action,

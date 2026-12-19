@@ -58,20 +58,17 @@ import {
 import { mayNeedReapproval } from './rules'
 
 type EditDialogProps = {
-  /** The booking to change; null keeps the dialog closed. */
   booking: Booking | null
   onOpenChange: (open: boolean) => void
 }
 
 type Problem = { message: string; conflicts?: ConflictItem[] }
 
-/** "Ubah pengajuan" (Figma): the date, the times and the details; the room cannot change (BR-26). */
 export function EditDialog({ booking, onOpenChange }: EditDialogProps) {
   return (
     <Dialog open={!!booking} onOpenChange={onOpenChange}>
       <DialogContent
         className='sm:max-w-lg'
-        // Not the date field: on a phone the keyboard would open before anything is read.
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         {booking && (
@@ -99,7 +96,6 @@ function EditForm({
   )
   const [problem, setProblem] = useState<Problem | null>(null)
 
-  // The schema needs the policy, which may load after the form exists: the resolver reads it lazily.
   const policyRef = useRef(policy)
   useEffect(() => {
     policyRef.current = policy

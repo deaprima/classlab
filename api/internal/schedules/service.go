@@ -36,8 +36,6 @@ type Schedule struct {
 	CreatedBy uuid.UUID `json:"created_by"`
 }
 
-// scheduleRow is the set of room_schedules columns the queries return; each sqlc row type with these
-// fields converts to it directly.
 type scheduleRow struct {
 	ID        uuid.UUID
 	RoomID    uuid.UUID
@@ -68,11 +66,10 @@ type CreateInput struct {
 	Title   string
 	StartAt time.Time
 	EndAt   time.Time
-	Source  string // optional; defaults to MANUAL
+	Source  string
 	Repeat  *Repeat
 }
 
-// UpdateInput holds only the fields the caller sent; nil means "leave unchanged".
 type UpdateInput struct {
 	Title   *string
 	StartAt *time.Time
@@ -90,9 +87,6 @@ func NewService(pool *db.Pool, clk clock.Clock, types *roomtypes.Store) *Service
 	return &Service{pool: pool, q: dbgen.New(pool), clock: clk, types: types}
 }
 
-// Create inserts one schedule, or one per week when Repeat is set (BR-09). Everything happens in a
-// single transaction under the room lock: if any session collides, nothing is written and the
-// response lists every collision.
 func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateInput) ([]Schedule, error) {
 	in.Title = strings.TrimSpace(in.Title)
 	source := dbgen.ScheduleSourceMANUAL
@@ -139,7 +133,6 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 			}
 			return fmt.Errorf("locking room: %w", err)
 		}
-		// Schedules follow the same authority as rooms: the approvers of the room's type and administrators.
 		if err := s.types.RequireRoomManager(ctx, actor, string(room.Type)); err != nil {
 			return err
 		}
@@ -163,7 +156,6 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 			}
 			created = append(created, fromRow(scheduleRow(row)))
 		}
-		// One line for the whole request; a weekly series is one decision, not 26.
 		return audit.Record(ctx, tx, audit.Entry{
 			Actor: &actor, Action: audit.ActionScheduleCreated, EntityType: audit.EntitySchedule,
 			EntityID: created[0].ID, After: created, At: now,
@@ -195,8 +187,8 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 	err := s.pool.WithTx(ctx, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 
-		// The room is only known from the schedule itself, so read it, take the room lock, then
-		// read again: the first read may be stale by the time the lock is granted.
+		// The room is only known from the schedule, so read it, take the room lock, then read
+		// again.
 		cur, err := q.GetSchedule(ctx, id)
 		if err != nil {
 			return err
@@ -300,8 +292,6 @@ func validateTitle(v string) []httpx.ErrorDetail {
 	return nil
 }
 
-// validateWindow requires start < end on one calendar day in WIB. A session crossing midnight is
-// not a lecture, and keeping to one day makes weekly expansion unambiguous.
 func validateWindow(start, end time.Time) []httpx.ErrorDetail {
 	if start.IsZero() || end.IsZero() {
 		return []httpx.ErrorDetail{{Field: "start_at", Message: "start_at dan end_at wajib diisi."}}

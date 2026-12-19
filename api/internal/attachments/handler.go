@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// formOverheadBytes covers multipart boundaries and the small text fields around the file.
 const formOverheadBytes = 64 << 10
 
 type Handler struct {
@@ -23,9 +22,6 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register mounts the routes on a router that is already behind httpx.Authenticate.
-// Uploading and listing letters is for requesters; any signed-in user may ask to open a file, and the
-// service decides whether it is theirs to see.
 func (h *Handler) Register(r chi.Router) {
 	requester := httpx.RequireRoles(httpx.RoleMahasiswa, httpx.RoleOrganisasi)
 	r.With(requester).Post("/", h.upload)
@@ -33,8 +29,7 @@ func (h *Handler) Register(r chi.Router) {
 	r.Get("/{id}", h.get)
 }
 
-// upload serves POST /attachments (multipart: kind=LETTER, file). The body is read without letting the
-// standard library spool it to a temporary file, and reading stops one byte past the limit.
+// upload streams the body itself, so the standard library never spools it to a temporary file.
 func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 	limit := h.svc.Limits().MaxLetterBytes
@@ -99,7 +94,6 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusCreated, att)
 }
 
-// list serves GET /attachments?kind=LETTER: the requester's own letters.
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 
@@ -123,8 +117,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// get serves GET /attachments/{id}. The content type comes from our own record, never from the client's,
-// and a PDF is always a download so the browser never renders it.
+// get takes the content type from our own record, never from the client, and always serves a PDF as
+// a download.
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 

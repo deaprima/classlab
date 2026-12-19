@@ -19,9 +19,6 @@ const jwtIssuer = "classlab"
 
 var ErrInvalidToken = errors.New("invalid access token")
 
-// TokenIssuer signs and verifies short-lived access tokens (HS256).
-// The token carries only the subject: role and active state are read from the database per request,
-// so a role change or deactivation takes effect immediately instead of after the token expires.
 type TokenIssuer struct {
 	secret []byte
 	ttl    time.Duration
@@ -50,7 +47,6 @@ func (t *TokenIssuer) Issue(userID uuid.UUID) (string, error) {
 	return signed, nil
 }
 
-// Verify returns the user id of a valid, unexpired token.
 func (t *TokenIssuer) Verify(token string) (uuid.UUID, error) {
 	parser := jwt.NewParser(
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
@@ -72,7 +68,6 @@ func (t *TokenIssuer) Verify(token string) (uuid.UUID, error) {
 	return id, nil
 }
 
-// newRefreshToken returns a random opaque token and the hash that is stored in its place.
 func newRefreshToken() (raw, hash string, err error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
@@ -82,7 +77,7 @@ func newRefreshToken() (raw, hash string, err error) {
 	return raw, hashRefreshToken(raw), nil
 }
 
-// A plain SHA-256 is enough here: the input is 256 random bits, so there is nothing to brute-force.
+// A plain SHA-256 is enough: the input is 256 random bits, so there is nothing to brute-force.
 func hashRefreshToken(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])

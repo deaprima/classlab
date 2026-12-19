@@ -23,7 +23,6 @@ func TestLimiterBlocksSixthAttempt(t *testing.T) {
 	if ok {
 		t.Fatal("6th attempt within the window must be blocked")
 	}
-	// Oldest attempt was 5s ago, so it frees up in 15m - 5s.
 	if want := 15*time.Minute - 5*time.Second; retry != want {
 		t.Fatalf("retryAfter = %v; want %v", retry, want)
 	}
@@ -40,7 +39,6 @@ func TestLimiterWindowSlides(t *testing.T) {
 		t.Fatal("third attempt should be blocked")
 	}
 
-	// The first attempt leaves the window at +15m; the second is still inside it.
 	clk.Add(5 * time.Minute)
 	if _, ok := l.Allow("k"); !ok {
 		t.Fatal("one slot should be free once the oldest attempt ages out")
@@ -86,8 +84,6 @@ func TestLimiterSweepsIdleKeys(t *testing.T) {
 	}
 }
 
-// Release gives back the most recent attempt, so a limiter that should only count failures can count every
-// attempt up front (parallel requests cannot slip past it) and refund the ones that succeeded.
 func TestReleaseRefundsTheLatestAttempt(t *testing.T) {
 	clk := clock.NewMockClock(epoch)
 	l := New(2, time.Minute, clk)
@@ -103,6 +99,5 @@ func TestReleaseRefundsTheLatestAttempt(t *testing.T) {
 	if _, ok := l.Allow("ip|1.1.1.1"); ok {
 		t.Fatal("third unreleased attempt allowed")
 	}
-	// Releasing a key with nothing recorded is harmless.
 	l.Release("unknown")
 }

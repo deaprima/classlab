@@ -165,7 +165,6 @@ describe('Impor CSV', () => {
     await expect
       .element(screen.getByText('R-301 · Kuliah Kalkulus'))
       .toBeVisible()
-    // The first call only checks the file.
     expect(calls[0].url).toBe('/imports/schedules')
     expect(calls[0].params).toEqual({ dry_run: true })
 
@@ -179,7 +178,6 @@ describe('Impor CSV', () => {
         screen.getByText(/120 baris menjadi 1\.680 pertemuan; 1 booking/)
       )
       .toBeVisible()
-    // The plan of the preview travels back with the file.
     expect(calls[1].params).toBeUndefined()
     expect(calls[1].form.get('plan_hash')).toBe('hash-1')
   })

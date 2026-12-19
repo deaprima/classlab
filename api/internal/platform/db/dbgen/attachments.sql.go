@@ -60,9 +60,7 @@ type GetAttachmentAccessRow struct {
 	ReportRoomTypes  []string           `json:"report_room_types"`
 }
 
-// A download needs the file's own row and the room types of everything that refers to it: the
-// people who may open a file are decided by what the file is attached to (BR-16, BR-19), never by
-// guessing from its name. The type arrays are cast to text[] (see the note in room_types.sql).
+// Access follows what the file is attached to (BR-16, BR-19), so its references come along.
 func (q *Queries) GetAttachmentAccess(ctx context.Context, id uuid.UUID) (GetAttachmentAccessRow, error) {
 	row := q.db.QueryRow(ctx, getAttachmentAccess, id)
 	var i GetAttachmentAccessRow
@@ -93,7 +91,6 @@ type GetLetterForRequesterRow struct {
 	PurgedAt   pgtype.Timestamptz `json:"purged_at"`
 }
 
-// Used when a booking names a letter: it must exist, be a letter, be the requester's own and not be purged.
 func (q *Queries) GetLetterForRequester(ctx context.Context, id uuid.UUID) (GetLetterForRequesterRow, error) {
 	row := q.db.QueryRow(ctx, getLetterForRequester, id)
 	var i GetLetterForRequesterRow
@@ -171,7 +168,6 @@ type ListAttachmentsByUploaderRow struct {
 	CreatedAt    time.Time      `json:"created_at"`
 }
 
-// A requester's own files, for picking a letter again (a letter may back several bookings).
 func (q *Queries) ListAttachmentsByUploader(ctx context.Context, arg ListAttachmentsByUploaderParams) ([]ListAttachmentsByUploaderRow, error) {
 	rows, err := q.db.Query(ctx, listAttachmentsByUploader,
 		arg.UploadedBy,
@@ -234,10 +230,7 @@ type LockPurgeableAttachmentsRow struct {
 	StoragePath string    `json:"storage_path"`
 }
 
-// Files due for deletion (BR-13 c, BR-16, BR-19), locked so two instances of the job do not both take them.
-//   - orphans: older than orphan_before and referred to by nothing;
-//   - photos older than photo_before, unless a report that is not SELESAI still shows them;
-//   - letters older than letter_before, unless a live booking (MENUNGGU, DISETUJUI, BERLANGSUNG) still needs them.
+// Due: orphans, photos no open report shows, letters no live booking needs (BR-13, BR-16, BR-19).
 func (q *Queries) LockPurgeableAttachments(ctx context.Context, arg LockPurgeableAttachmentsParams) ([]LockPurgeableAttachmentsRow, error) {
 	rows, err := q.db.Query(ctx, lockPurgeableAttachments,
 		arg.OrphanBefore,

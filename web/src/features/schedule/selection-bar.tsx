@@ -13,10 +13,6 @@ type SelectionBarProps = {
   onRequest: () => void
 }
 
-/**
- * The bar fixed to the bottom of the screen: what is picked on the schedule and the one button to
- * request it. It stays on screen so the button is always in reach (it sits beside the sidebar).
- */
 export function SelectionBar({
   room,
   ranges,

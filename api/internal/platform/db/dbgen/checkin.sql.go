@@ -153,7 +153,6 @@ func (q *Queries) CountCheckouts(ctx context.Context, arg CountCheckoutsParams) 
 }
 
 const getRoomForCheckin = `-- name: GetRoomForCheckin :one
-
 SELECT id, code, type, is_active, qr_token
 FROM rooms
 WHERE lower(code) = lower($1) AND deleted_at IS NULL
@@ -169,9 +168,7 @@ type GetRoomForCheckinRow struct {
 	QrToken  string    `json:"qr_token"`
 }
 
-// Check-in and check-out (BR-11, BR-12). The booking row is locked before its status changes, so a
-// check-in cannot race a cancellation or a job (brief 4.4, point 5).
-// The QR is matched by room code. qr_token leaves the database only here and in GetRoomQR.
+// qr_token leaves the database only here and in GetRoomQR.
 func (q *Queries) GetRoomForCheckin(ctx context.Context, lower string) (GetRoomForCheckinRow, error) {
 	row := q.db.QueryRow(ctx, getRoomForCheckin, lower)
 	var i GetRoomForCheckinRow
@@ -232,7 +229,6 @@ type LatestCheckoutOfRoomRow struct {
 	CheckoutAttachmentID pgtype.UUID           `json:"checkout_attachment_id"`
 }
 
-// What the room looked like when the previous user left it (BR-11).
 func (q *Queries) LatestCheckoutOfRoom(ctx context.Context, arg LatestCheckoutOfRoomParams) (LatestCheckoutOfRoomRow, error) {
 	row := q.db.QueryRow(ctx, latestCheckoutOfRoom, arg.RoomID, arg.ID)
 	var i LatestCheckoutOfRoomRow
@@ -373,8 +369,7 @@ type LockCheckinCandidatesParams struct {
 	WindowTo    time.Time `json:"window_to"`
 }
 
-// Approved bookings of the user in the room whose check-in window contains now, i.e.
-// start_at - early <= now <= start_at + late, written as start_at in [now - late, now + early].
+// start_at - early <= now <= start_at + late (BR-11).
 func (q *Queries) LockCheckinCandidates(ctx context.Context, arg LockCheckinCandidatesParams) ([]Booking, error) {
 	rows, err := q.db.Query(ctx, lockCheckinCandidates,
 		arg.RequesterID,
@@ -471,8 +466,6 @@ type NextCheckinWindowStartParams struct {
 	StartAt     time.Time `json:"start_at"`
 }
 
-// The next approved booking of the user in the room whose window has not opened yet, for the
-// NO_ELIGIBLE_BOOKING details.
 func (q *Queries) NextCheckinWindowStart(ctx context.Context, arg NextCheckinWindowStartParams) (time.Time, error) {
 	row := q.db.QueryRow(ctx, nextCheckinWindowStart, arg.RequesterID, arg.RoomID, arg.StartAt)
 	var start_at time.Time

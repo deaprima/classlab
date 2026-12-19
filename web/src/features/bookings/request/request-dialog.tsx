@@ -20,12 +20,10 @@ type RequestDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   room: Room
-  /** The slots picked on the schedule. */
   occurrences: readonly OccurrenceValues[]
   onCreated: (result: Booking | BookingGroupResult) => void
 }
 
-/** "Ajukan Ruang" as a popup over the schedule: a full-screen sheet on mobile. */
 export function RequestDialog({
   open,
   onOpenChange,
@@ -38,7 +36,8 @@ export function RequestDialog({
       <DialogContent
         className='flex max-h-[90svh] flex-col gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:left-0 max-sm:h-svh max-sm:max-h-svh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-w-2xl'
         onInteractOutside={(e) => e.preventDefault()}
-        // Not the date field: on a phone the keyboard would open before anything is read.
+        // Not the date field: on a phone the keyboard would open before
+        // anything is read.
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader className='px-6 pt-6 pb-4 text-start'>
@@ -48,7 +47,6 @@ export function RequestDialog({
             orang
           </DialogDescription>
         </DialogHeader>
-        {/* Mounted only while open, so every opening starts from the slots picked now. */}
         {open && (
           <RequestForm
             room={room}

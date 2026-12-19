@@ -9,7 +9,6 @@ import {
   toCreateBookingRequest,
 } from './request-schema'
 
-// Wednesday 2026-10-21, 09:00 WIB.
 const NOW = new Date('2026-10-21T09:00:00+07:00')
 const now = () => NOW
 

@@ -11,7 +11,6 @@ import { type InUseItem } from './rules'
 
 const LIMIT = 6
 
-/** "Sedang Dipakai": which rooms are in use right now, by which lecture or booking, and until when. */
 export function InUseCard({
   items,
   isPending,

@@ -97,7 +97,6 @@ describe('Landing', () => {
   it('takes the numbers of the rules from the app config, not from copy', async () => {
     const screen = await renderLanding()
 
-    // CountUp keeps the final value in its label while it counts.
     await expect
       .element(
         screen

@@ -19,9 +19,7 @@ type WeekGridProps = {
   items: TimelineItem[]
   hours: { open: string; close: string }
   today: string
-  /** The picked ranges, one per date. */
   ranges: Ranges
-  /** Clicking a free future slot; omitted for roles that cannot request. */
   onPick?: (day: string, time: string) => void
   now: Date
 }
@@ -29,7 +27,6 @@ type WeekGridProps = {
 const SLOT_MINUTES = 30
 const ROW_HEIGHT = '1.625rem'
 
-/** The week of one room (Figma "Jadwal Ruang"): days across, 30-minute rows down. */
 export function WeekGrid({
   days,
   items,

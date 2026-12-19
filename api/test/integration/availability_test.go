@@ -11,7 +11,6 @@ func availabilityPath(start, end string, extra string) string {
 	return "/api/v1/availability?start_at=" + url.QueryEscape(start) + "&end_at=" + url.QueryEscape(end) + extra
 }
 
-// statusByCode flattens an availability response into room code -> status.
 func statusByCode(res response) map[string]string {
 	out := map[string]string{}
 	for _, it := range dataOf(res) {
@@ -62,23 +61,21 @@ func TestAvailabilityReportsAllThreeStatuses(t *testing.T) {
 
 	want := map[string]string{
 		"AV-FREE":  "TERSEDIA",
-		"AV-USED":  "DIGUNAKAN", // academic schedule
-		"AV-ASKED": "DIAJUKAN",  // pending booking only
-		"AV-APPR":  "DIGUNAKAN", // approved booking
+		"AV-USED":  "DIGUNAKAN",
+		"AV-ASKED": "DIAJUKAN",
+		"AV-APPR":  "DIGUNAKAN",
 		"AV-BOTH":  "DIGUNAKAN", // DIGUNAKAN outranks DIAJUKAN
-		"AV-DEAD":  "TERSEDIA",  // rejected and cancelled bookings hold nothing
+		"AV-DEAD":  "TERSEDIA",
 	}
 	for code, status := range want {
 		if got[code] != status {
 			t.Errorf("%s = %q; want %q", code, got[code], status)
 		}
 	}
-	// Seeded rooms are free on Tuesday 09:00-11:00 except where the timetable says otherwise.
 	if got["A10.01.02"] != "DIGUNAKAN" || got["A10.03.02"] != "TERSEDIA" {
 		t.Errorf("seed timetable not reflected: A10.01.02=%s (Matematika Diskrit 09-11), A10.03.02=%s", got["A10.01.02"], got["A10.03.02"])
 	}
 
-	// conflicts list what is in the way, with the booking status exposed and times in WIB.
 	both2 := conflictsOf(res, "AV-BOTH")
 	if len(both2) != 2 || both2[0]["kind"] != "BOOKING" || both2[0]["status"] != "MENUNGGU" || both2[1]["kind"] != "SCHEDULE" {
 		t.Errorf("AV-BOTH conflicts (sorted by start) = %v", both2)
@@ -119,7 +116,6 @@ func TestAvailabilityBoundariesAreHalfOpen(t *testing.T) {
 		}
 	}
 
-	// The same boundary for pending bookings.
 	e.insertBooking(room, mahasiswaB, "MENUNGGU", "Pending", at(tue, "10:00"), at(tue, "11:00"))
 	res := e.do("GET", availabilityPath(at(tue, "11:00"), at(tue, "12:00"), "&type=KELAS&capacity_min=30"), nil, tok)
 	if got := statusByCode(res)["HB-1"]; got != "TERSEDIA" {
@@ -194,8 +190,6 @@ func TestAvailabilityRequestValidation(t *testing.T) {
 	}
 }
 
-// The API examples write the offset as a bare "+07:00". In a query string "+" means space, so a
-// client that does not escape it would otherwise get a puzzling validation error.
 func TestAvailabilityAcceptsAnUnescapedPlusOffset(t *testing.T) {
 	e := newEnv(t)
 	tok := bearer(e.login(mahasiswaA).accessToken)
@@ -212,7 +206,6 @@ func TestAvailabilityAcceptsAnUnescapedPlusOffset(t *testing.T) {
 		t.Errorf("percent-encoded form: A10.03.02 = %q", got)
 	}
 
-	// A different offset is the same instant: 00:00Z is 07:00 WIB.
 	utc := "/api/v1/availability?start_at=2026-10-19T00:00:00Z&end_at=2026-10-19T02:30:00Z"
 	if got := statusByCode(e.do("GET", utc, nil, tok))["A10.03.02"]; got != "DIGUNAKAN" {
 		t.Errorf("UTC form: A10.03.02 = %q", got)
@@ -261,7 +254,6 @@ func TestRoomTimelineOverlaysApprovedBookingsOnSchedules(t *testing.T) {
 		t.Errorf("timeline = %v\nwant       %v", got, want)
 	}
 
-	// BR-05: an approved booking is an overlay; the academic schedule table is untouched.
 	if n := e.countRows("SELECT count(*) FROM room_schedules WHERE room_id = $1", room); n != 3 {
 		t.Errorf("room_schedules rows = %d; want the 3 inserted ones", n)
 	}
@@ -290,7 +282,6 @@ func TestRoomTimelineBoundariesAndEmpty(t *testing.T) {
 		}
 	}
 
-	// An empty timeline is an empty array, not null.
 	res := e.do("GET", timelinePath(room, at(wed, "00:00"), at(wed, "23:00")), nil, tok)
 	if d, ok := res.json()["data"].([]any); !ok || len(d) != 0 {
 		t.Errorf("data = %v; want []", res.json()["data"])
@@ -320,7 +311,6 @@ func TestRoomTimelineErrors(t *testing.T) {
 		}
 	}
 
-	// Deleted rooms have no timeline; inactive ones still do.
 	if _, err := e.pool.Exec(t.Context(), "UPDATE rooms SET is_active = false WHERE id = $1", room); err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +321,6 @@ func TestRoomTimelineErrors(t *testing.T) {
 	}
 }
 
-// Every room type is a valid availability filter, not just the original KELAS and LAB.
 func TestAvailabilityFiltersByEveryRoomType(t *testing.T) {
 	e := newEnv(t)
 	tok := bearer(e.login(mahasiswaA).accessToken)
