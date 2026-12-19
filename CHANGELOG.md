@@ -13,6 +13,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - [deploy/CHECKLIST.md](deploy/CHECKLIST.md): checklist go-live dan rilis.
 - CI membangun image Docker `api` dan `web` (job `images`), dan gagal bila `toolchain` di `api/go.mod` berbeda dari image `golang` di `api/Dockerfile`.
 - [docs/business-rules.md](docs/business-rules.md): aturan bisnis BR-01 sampai BR-29, status booking, dan konkurensi, yang dirujuk kode dan `.env.example`.
+- README: tangkapan layar aplikasi dan daftar akun demo.
 
 ### Keamanan
 - Batas login gagal per alamat pengunjung (`LOGIN_FAILURES_PER_IP`, bawaan 100 per 15 menit) untuk akun apa pun, melawan password spraying; login yang berhasil tidak dihitung.
@@ -26,11 +27,12 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 
 ### Diubah
 - Setting inti API (`JWT_ACCESS_EXPIRY`, `REFRESH_TOKEN_EXPIRY`, `COOKIE_SECURE`, `ARGON2_*`, `SSE_HEARTBEAT`, `DB_LOCK_TIMEOUT`) yang salah format kini menghentikan server saat start, sama seperti setting bisnis; sebelumnya diam-diam memakai nilai default.
-- `api/go.mod` memakai `toolchain go1.27.4`, sama dengan image build, jadi CI menguji dengan compiler yang membangun binary produksi.
+- `api/go.mod` memakai `toolchain go1.27.5`, sama dengan image build, jadi CI menguji dengan compiler yang membangun binary produksi.
 - `backup.sh` dan `restore.sh` memakai `alpine:3.24.4`, sama dengan image API.
 - Frontend: variabel `VITE_OPERATING_HOURS_*` dan `VITE_BOOKING_*` dihapus; jam, durasi, dan batas hari sudah dibaca dari kebijakan tipe ruang.
 - Sisa template shadcn-admin di `web/` dihapus (`.github/`, `CHANGELOG.md`, `netlify.toml`, `cz.yaml`), README frontend ditulis ulang, paket bernama `classlab-web`. `web/LICENSE` tetap ada sebagai atribusi MIT.
-- Komentar kode tidak lagi merujuk dokumen kerja lokal yang tidak ada di repo.
+- Komentar kode dipangkas hingga tersisa alasan yang tidak terlihat dari kode, dan tidak lagi merujuk dokumen di luar repo.
+- Kode ruang pada data seed mengikuti format gedung `A10.<lantai>.<nomor>`, misalnya `A10.01.01`.
 - Smoke test E2E (`pnpm smoke:e2e`) kini mencakup empat alur: booking sampai riwayat, check-out dengan laporan kerusakan yang muncul di papan laporan Kalab, penolakan dengan alasan yang sampai ke notifikasi mahasiswa, dan impor jadwal akademik oleh TU yang membatalkan booking yang bentrok.
 - Test integrasi backend dipindah dari `api/internal/app` ke `api/test/integration`.
 - README, SECURITY, CONTRIBUTING, dan CODE_OF_CONDUCT ditulis ulang dengan bahasa yang lebih profesional.

@@ -12,7 +12,7 @@ Dengan berpartisipasi, Anda setuju untuk mematuhi [Code of Conduct](CODE_OF_COND
    ```sh
    cd web && pnpm exec playwright install chromium chromium-headless-shell
    ```
-4. Buat branch dari `main`.
+4. Buat branch dari `develop`.
 
 ## Sebelum mulai mengerjakan
 
@@ -22,7 +22,7 @@ Dengan berpartisipasi, Anda setuju untuk mematuhi [Code of Conduct](CODE_OF_COND
 
 ## Alur kerja
 
-- Jangan commit langsung ke `main`. Format nama branch: `feat/<modul>-<ringkas>`, `fix/<ringkas>`, `chore/<ringkas>`, `docs/<ringkas>`.
+- Arahkan pull request ke `develop`. Branch `main` hanya menerima rilis dari `develop`; jangan commit langsung ke keduanya. Format nama branch: `feat/<modul>-<ringkas>`, `fix/<ringkas>`, `chore/<ringkas>`, `docs/<ringkas>`.
 - Satu pull request memiliki satu tujuan. Pisahkan refactor, cleanup, dan fitur ke commit atau PR yang berbeda.
 - Pesan commit mengikuti [Conventional Commits](https://www.conventionalcommits.org/) dalam bahasa Inggris, contoh: `feat(bookings): reject requires a reason`.
 - Jalankan perintah berikut sebelum mengirim, dan pastikan semuanya lulus:
@@ -39,7 +39,7 @@ Dengan berpartisipasi, Anda setuju untuk mematuhi [Code of Conduct](CODE_OF_COND
 
 - Identifier, komentar kode, nama field API, dan pesan commit: **bahasa Inggris**.
 - Teks antarmuka, pesan error untuk pengguna, dan dokumentasi: **bahasa Indonesia**. Kode error (`error.code`) tetap berupa konstanta bahasa Inggris.
-- Komentar menjelaskan *mengapa*, bukan *apa*.
+- Tulis komentar seminimal mungkin. Nama dan struktur kode harus sudah menjelaskan *apa*; komentar hanya untuk *mengapa* yang tidak terlihat dari kode, seperti alasan keamanan, urutan lock, atau keterbatasan platform. Rujuk aturan bisnis dengan kodenya (`BR-xx`).
 - Jangan membuat abstraksi baru hanya karena ada dua tempat pemakaian.
 
 **Backend (Go)**

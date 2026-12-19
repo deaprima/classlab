@@ -22,7 +22,7 @@ Variabel lingkungan ada di [.env.example](.env.example).
 | `pnpm gen:api`             | Buat ulang `src/types/api.ts` dari `../api/openapi.yaml`              |
 | `pnpm knip`                | Cari file, export, dan dependency yang tidak dipakai                  |
 | `pnpm smoke:responsive`    | Semua halaman di lebar ponsel dan desktop, API di-mock                |
-| `pnpm smoke:e2e`           | Satu alur booking lewat API dan Postgres sungguhan                    |
+| `pnpm smoke:e2e`           | Empat alur utama lewat API dan Postgres sungguhan                     |
 
 ## Asal kode
 

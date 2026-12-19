@@ -83,7 +83,7 @@ Google Drive, SFTP, dan lainnya). Setelah `rclone config` membuat sebuah remote:
   `<alamat>/fail` saat gagal; kalau tidak ada ping masuk, pemantau memberi tahu Anda. Keduanya opsional.
 - `deploy/.env` tidak termasuk cadangan. Simpan salinannya sendiri (password manager).
 
-#### Contoh: Google Drive (sementara)
+#### Contoh: Google Drive
 
 Server biasanya tidak punya browser, jadi login Google dilakukan di laptop Anda, lalu tokennya dipindahkan.
 
@@ -127,7 +127,7 @@ setiap kali skema berubah besar.
    ./restore.sh backups/db-<stempel>.dump backups/uploads-<stempel>.tar.gz
    ```
 
-   Skrip meminta kamu mengetik `restore`, menghentikan aplikasi, **mengganti** database dan unggahan,
+   Skrip meminta Anda mengetik `restore`, menghentikan aplikasi, **mengganti** database dan unggahan,
    lalu menyalakan lagi.
 4. Masuk, buka satu pengajuan dan satu foto check-out untuk memastikan.
 

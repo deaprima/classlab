@@ -1,8 +1,8 @@
 # Aturan bisnis ClassLab
 
-Status booking, status ketersediaan, aturan BR-01 sampai BR-29, dan jaminan konkurensi. Penomoran bagian
-(4.1 sampai 4.4) sengaja sama dengan brief proyek, karena komentar kode dan `.env.example` merujuk ke
-"brief" dengan nomor itu; untuk aturan bisnis, berkas inilah rujukannya.
+Dokumen ini adalah rujukan untuk status booking, status ketersediaan, aturan BR-01 sampai BR-29, dan jaminan
+konkurensi. Kode dan `.env.example` merujuk aturan di sini dengan kodenya (`BR-xx`). Penomoran bagian dimulai
+dari 4 dan sengaja dipertahankan agar rujukan yang sudah ada tetap berlaku.
 
 Penanda **[default]** berarti keputusan bawaan yang belum dikonfirmasi pemangku kepentingan dan mudah diubah.
 Nilai angka yang dapat diatur ada di [`.env.example`](../.env.example) (BR-11 sampai BR-28) dan di kebijakan
