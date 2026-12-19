@@ -169,13 +169,13 @@ func TestRBACMatrix(t *testing.T) {
 		},
 		{
 			name: "GET /rooms/{id}", method: "GET",
-			path: func(e *env) string { return "/api/v1/rooms/" + e.roomIDByCode("LAB-1") },
+			path: func(e *env) string { return "/api/v1/rooms/" + e.roomIDByCode("A10.03.01") },
 			want: everyone(http.StatusOK),
 		},
 		{
 			name: "GET /rooms/{id}/schedule", method: "GET",
 			path: func(e *env) string {
-				return timelinePath(e.roomIDByCode("LAB-1"), at(mon, "00:00"), at(tue, "00:00"))
+				return timelinePath(e.roomIDByCode("A10.03.01"), at(mon, "00:00"), at(tue, "00:00"))
 			},
 			want: everyone(http.StatusOK),
 		},
@@ -239,7 +239,7 @@ func TestRBACMatrix(t *testing.T) {
 			name: "POST /check-in", method: "POST",
 			path: func(*env) string { return "/api/v1/check-in" },
 			body: func(e *env) any {
-				code, qr := e.roomQR(e.roomIDByCode("LAB-1"))
+				code, qr := e.roomQR(e.roomIDByCode("A10.03.01"))
 				return map[string]string{"room_code": code, "qr_token": qr}
 			},
 			want: only(http.StatusConflict, "MAHASISWA", "ORGANISASI"),

@@ -117,7 +117,7 @@ func TestListRooms(t *testing.T) {
 	if len(items) != 10 || meta["total"] != float64(10) {
 		t.Fatalf("default listing: %d items, meta %v", len(items), meta)
 	}
-	if want := []string{"AUD-1", "KLS-101", "KLS-102", "KLS-201", "LAB-1", "LAB-2", "LAB-3", "SDG-1", "UJI-1", "UJI-2"}; !slices.Equal(codes(items), want) {
+	if want := []string{"A10.01.01", "A10.01.02", "A10.01.03", "A10.02.01", "A10.02.02", "A10.02.03", "A10.03.01", "A10.03.02", "A10.03.03", "A10.04.01"}; !slices.Equal(codes(items), want) {
 		t.Errorf("order = %v; want by code %v", codes(items), want)
 	}
 
@@ -131,12 +131,12 @@ func TestListRooms(t *testing.T) {
 		t.Errorf("capacity_min=40: %d; want 7", len(items))
 	}
 	if items, _, _ = get("?type=LAB&capacity_min=40"); len(items) != 1 {
-		t.Errorf("combined filter: %d; want 1 (LAB-2)", len(items))
+		t.Errorf("combined filter: %d; want 1 (A10.03.02)", len(items))
 	}
 	if items, _, _ = get("?q=jaringan"); len(items) != 1 {
 		t.Errorf("q matches name case-insensitively: %d; want 1", len(items))
 	}
-	if items, _, _ = get("?q=lab-"); len(items) != 3 {
+	if items, _, _ = get("?q=a10.03"); len(items) != 3 {
 		t.Errorf("q matches code: %d; want 3", len(items))
 	}
 	if items, _, _ = get("?q=%25"); len(items) != 0 {
@@ -146,7 +146,7 @@ func TestListRooms(t *testing.T) {
 		t.Errorf("page 3 of per_page=4: %d items, meta %v", len(items), meta)
 	}
 
-	e.do("PATCH", "/api/v1/rooms/"+e.roomIDByCode("LAB-3"), map[string]any{"is_active": false}, bearer(e.adminToken()))
+	e.do("PATCH", "/api/v1/rooms/"+e.roomIDByCode("A10.03.03"), map[string]any{"is_active": false}, bearer(e.adminToken()))
 	if items, _, _ = get("?is_active=false"); len(items) != 1 {
 		t.Errorf("is_active=false: %d; want 1", len(items))
 	}
@@ -174,9 +174,9 @@ func TestGetRoom(t *testing.T) {
 	e := newEnv(t)
 	tok := bearer(e.login(obID).accessToken)
 
-	res := e.do("GET", "/api/v1/rooms/"+e.roomIDByCode("LAB-1"), nil, tok)
+	res := e.do("GET", "/api/v1/rooms/"+e.roomIDByCode("A10.03.01"), nil, tok)
 	mustStatus(t, res, http.StatusOK)
-	if r := res.json(); r["code"] != "LAB-1" || r["capacity"] != float64(30) || r["type"] != "LAB" {
+	if r := res.json(); r["code"] != "A10.03.01" || r["capacity"] != float64(30) || r["type"] != "LAB" {
 		t.Errorf("unexpected room: %v", r)
 	}
 
@@ -193,13 +193,13 @@ func TestGetRoom(t *testing.T) {
 func TestUpdateRoom(t *testing.T) {
 	e := newEnv(t)
 	admin := bearer(e.adminToken())
-	id := e.roomIDByCode("KLS-101")
+	id := e.roomIDByCode("A10.01.01")
 	path := "/api/v1/rooms/" + id
 
 	res := e.do("PATCH", path, map[string]any{"name": "  Ruang Baru ", "capacity": 55, "type": "LAB", "facilities": []string{"Papan Tulis"}}, admin)
 	mustStatus(t, res, http.StatusOK)
 	r := res.json()
-	if r["name"] != "Ruang Baru" || r["capacity"] != float64(55) || r["type"] != "LAB" || r["code"] != "KLS-101" {
+	if r["name"] != "Ruang Baru" || r["capacity"] != float64(55) || r["type"] != "LAB" || r["code"] != "A10.01.01" {
 		t.Errorf("unexpected room: %v", r)
 	}
 	if f, _ := r["facilities"].([]any); len(f) != 1 {
@@ -222,7 +222,7 @@ func TestUpdateRoom(t *testing.T) {
 func TestUpdateRoomErrors(t *testing.T) {
 	e := newEnv(t)
 	admin := bearer(e.adminToken())
-	path := "/api/v1/rooms/" + e.roomIDByCode("KLS-101")
+	path := "/api/v1/rooms/" + e.roomIDByCode("A10.01.01")
 
 	cases := []struct {
 		name string
