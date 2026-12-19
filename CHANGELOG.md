@@ -4,6 +4,22 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 
 ## [Belum dirilis]
 
+## [0.1.0] - 2026-12-19
+
+Rilis pertama.
+
+### Fitur utama
+- Login dan hak akses untuk enam peran (Mahasiswa, Organisasi, TU, Kalab, OB, Admin).
+- Pengelolaan ruang, jadwal akademik, dan ketersediaan real-time.
+- Pengajuan booking dengan pencegahan bentrok berlapis, multi-tanggal, dan ubah/batal.
+- Persetujuan per tipe ruang (otomatis dan manual), kedaluwarsa otomatis 24 jam.
+- Check-in QR dan check-out dengan foto kondisi ruang; no-show dilepas otomatis.
+- Kuota booking, poin pelanggaran, dan blokir sementara.
+- Laporan kerusakan dengan papan status, notifikasi in-app, dan pengingat.
+- Impor CSV jadwal akademik dan akun mahasiswa (pratinjau, terapkan, rollback).
+- Audit log append-only.
+- Deploy Docker Compose dengan Caddy (HTTPS otomatis), backup dan restore.
+
 ### Ditambahkan
 - Pemindai QR di dalam aplikasi untuk check-in (tombol Check-in di beranda). Memindai dengan kamera ponsel tetap didukung.
 - `/health` (internal, untuk healthcheck kontainer) menampilkan versi rilis yang diberikan saat build (`VERSION`).
@@ -38,17 +54,3 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - Smoke test E2E (`pnpm smoke:e2e`) kini mencakup empat alur: booking sampai riwayat, check-out dengan laporan kerusakan yang muncul di papan laporan Kalab, penolakan dengan alasan yang sampai ke notifikasi mahasiswa, dan impor jadwal akademik oleh TU yang membatalkan booking yang bentrok.
 - Test integrasi backend dipindah dari `api/internal/app` ke `api/test/integration`.
 - README, SECURITY, CONTRIBUTING, dan CODE_OF_CONDUCT ditulis ulang dengan bahasa yang lebih profesional.
-
-## [0.1.0] - belum ditandai
-
-Kandidat rilis pertama (MVP rumpun TI). Isi:
-- Login dan hak akses untuk enam peran (Mahasiswa, Organisasi, TU, Kalab, OB, Admin).
-- Pengelolaan ruang, jadwal akademik, dan ketersediaan real-time.
-- Pengajuan booking dengan pencegahan bentrok berlapis, multi-tanggal, dan ubah/batal.
-- Persetujuan per tipe ruang (otomatis dan manual), kedaluwarsa otomatis 24 jam.
-- Check-in QR dan check-out dengan foto kondisi ruang; no-show dilepas otomatis.
-- Kuota booking, poin pelanggaran, dan blokir sementara.
-- Laporan kerusakan dengan papan status, notifikasi in-app, dan pengingat.
-- Impor CSV jadwal akademik dan akun mahasiswa (pratinjau, terapkan, rollback).
-- Audit log append-only.
-- Deploy Docker Compose dengan Caddy (HTTPS otomatis), backup dan restore.
