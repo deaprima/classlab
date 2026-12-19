@@ -269,6 +269,14 @@ func (s *Service) mayOpen(ctx context.Context, actor httpx.Principal, row dbgen.
 		return true, nil
 	case actor.Role == httpx.RoleOB:
 		return row.Kind == dbgen.AttachmentKindPHOTO, nil
+	case isRequester(actor) && row.Kind == dbgen.AttachmentKindPHOTO:
+		shown, err := s.q.IsPreviousCheckoutPhoto(ctx, dbgen.IsPreviousCheckoutPhotoParams{
+			RequesterID: actor.UserID, AttachmentID: row.ID,
+		})
+		if err != nil {
+			return false, fmt.Errorf("checking the previous check-out photo: %w", err)
+		}
+		return shown, nil
 	case actor.HasRole(httpx.RoleTU, httpx.RoleKalab):
 		types, err := s.types.ApprovableTypes(ctx, actor.Role)
 		if err != nil {

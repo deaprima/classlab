@@ -19,6 +19,20 @@ SELECT a.id, a.uploaded_by, a.kind, a.original_name, a.storage_path, a.content_t
 FROM attachments a
 WHERE a.id = $1;
 
+-- The check-out shown at check-in (LatestCheckoutOfRoom), for as long as that booking runs (BR-11).
+-- name: IsPreviousCheckoutPhoto :one
+SELECT EXISTS (
+  SELECT 1 FROM bookings mine
+  WHERE mine.requester_id = sqlc.arg(requester_id) AND mine.status = 'BERLANGSUNG'
+    AND sqlc.arg(attachment_id)::uuid = (
+      SELECT prev.checkout_attachment_id FROM bookings prev
+      WHERE prev.room_id = mine.room_id AND prev.id <> mine.id
+        AND prev.checked_out_at <= mine.checked_in_at AND prev.checkout_attachment_id IS NOT NULL
+      ORDER BY prev.checked_out_at DESC, prev.id
+      LIMIT 1
+    )
+);
+
 -- name: ListAttachmentsByUploader :many
 SELECT id, kind, original_name, content_type, size_bytes, created_at
 FROM attachments

@@ -219,7 +219,7 @@ function PreviousCheckoutView({
       ) : (
         !photo.isLoading && (
           <p className='type-body-sm text-fg-secondary'>
-            Foto tidak tersedia (sudah dihapus sesuai masa simpan).
+            Foto tidak dapat ditampilkan.
           </p>
         )
       )}

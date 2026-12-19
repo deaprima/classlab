@@ -144,6 +144,33 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 	return i, err
 }
 
+const isPreviousCheckoutPhoto = `-- name: IsPreviousCheckoutPhoto :one
+SELECT EXISTS (
+  SELECT 1 FROM bookings mine
+  WHERE mine.requester_id = $1 AND mine.status = 'BERLANGSUNG'
+    AND $2::uuid = (
+      SELECT prev.checkout_attachment_id FROM bookings prev
+      WHERE prev.room_id = mine.room_id AND prev.id <> mine.id
+        AND prev.checked_out_at <= mine.checked_in_at AND prev.checkout_attachment_id IS NOT NULL
+      ORDER BY prev.checked_out_at DESC, prev.id
+      LIMIT 1
+    )
+)
+`
+
+type IsPreviousCheckoutPhotoParams struct {
+	RequesterID  uuid.UUID `json:"requester_id"`
+	AttachmentID uuid.UUID `json:"attachment_id"`
+}
+
+// The check-out shown at check-in (LatestCheckoutOfRoom), for as long as that booking runs (BR-11).
+func (q *Queries) IsPreviousCheckoutPhoto(ctx context.Context, arg IsPreviousCheckoutPhotoParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isPreviousCheckoutPhoto, arg.RequesterID, arg.AttachmentID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listAttachmentsByUploader = `-- name: ListAttachmentsByUploader :many
 SELECT id, kind, original_name, content_type, size_bytes, created_at
 FROM attachments

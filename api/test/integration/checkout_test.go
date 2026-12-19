@@ -371,3 +371,61 @@ func TestCheckoutFeed(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviousCheckoutPhotoIsOpenOnlyWhileTheNextBookingRuns(t *testing.T) {
+	e := newEnv(t)
+	room := e.freshRoom()
+	open := func(identifier, photo string) int {
+		t.Helper()
+		return e.do("GET", "/api/v1/attachments/"+photo, nil, bearer(e.login(identifier).accessToken)).Code
+	}
+	checkOutAt := func(identifier, booking, hms string) string {
+		t.Helper()
+		e.setNow(tue, hms)
+		res := e.checkOut(e.login(identifier).accessToken, booking, map[string]string{"condition": "NORMAL"}, goodPhoto())
+		mustStatus(t, res, http.StatusOK)
+		return res.json()["booking"].(map[string]any)["checkout_attachment_id"].(string)
+	}
+	checkInAt := func(identifier, hms string) string {
+		t.Helper()
+		e.setNow(tue, hms)
+		code, qr := e.roomQR(room)
+		res := e.checkIn(e.login(identifier).accessToken, code, qr)
+		mustStatus(t, res, http.StatusOK)
+		return res.json()["previous_checkout"].(map[string]any)["attachment_id"].(string)
+	}
+
+	first := e.inUse(room, mahasiswaA)
+	second := e.approvedIn(room, mahasiswaB, at(tue, "10:00"), at(tue, "12:00"))
+	e.approvedIn(room, orgID, at(tue, "12:00"), at(tue, "14:00"))
+
+	firstPhoto := checkOutAt(mahasiswaA, first, "09:30:00")
+	if got := open(mahasiswaB, firstPhoto); got != http.StatusNotFound {
+		t.Errorf("before check-in: %d; want 404", got)
+	}
+
+	if shown := checkInAt(mahasiswaB, "09:50:00"); shown != firstPhoto {
+		t.Fatalf("previous_checkout shows %s; want %s", shown, firstPhoto)
+	}
+	if got := open(mahasiswaB, firstPhoto); got != http.StatusOK {
+		t.Errorf("while the next booking runs: %d; want 200", got)
+	}
+	if got := open(orgID, firstPhoto); got != http.StatusNotFound {
+		t.Errorf("a requester not in the room: %d; want 404", got)
+	}
+
+	secondPhoto := checkOutAt(mahasiswaB, second, "11:45:00")
+	if got := open(mahasiswaB, firstPhoto); got != http.StatusNotFound {
+		t.Errorf("after check-out: %d; want 404", got)
+	}
+
+	if shown := checkInAt(orgID, "11:50:00"); shown != secondPhoto {
+		t.Fatalf("previous_checkout shows %s; want %s", shown, secondPhoto)
+	}
+	if got := open(orgID, secondPhoto); got != http.StatusOK {
+		t.Errorf("an organisation in the room: %d; want 200", got)
+	}
+	if got := open(orgID, firstPhoto); got != http.StatusNotFound {
+		t.Errorf("a photo older than the previous check-out: %d; want 404", got)
+	}
+}
