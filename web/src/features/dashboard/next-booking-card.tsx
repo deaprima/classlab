@@ -17,7 +17,6 @@ type NextBookingCardProps = {
   now: Date
 }
 
-/** "Booking Berikutnya": the room in use (to check out of) or the next approved one (to check in to). */
 export function NextBookingCard({ booking, now }: NextBookingCardProps) {
   const [scanning, setScanning] = useState(false)
   const navigate = useNavigate()

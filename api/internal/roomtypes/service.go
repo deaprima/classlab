@@ -21,14 +21,11 @@ const (
 	maxAdvanceDaysLimit = 365
 )
 
-// Roles the policy may name. Approvers are the staff roles (the database enforces the same set);
-// requesters are the roles that book.
 var (
 	approverCandidates  = []httpx.Role{httpx.RoleTU, httpx.RoleKalab, httpx.RoleAdmin}
 	requesterCandidates = []httpx.Role{httpx.RoleMahasiswa, httpx.RoleOrganisasi}
 )
 
-// View is the API representation of a policy (GET /room-types).
 type View struct {
 	Type           string       `json:"type"`
 	Label          string       `json:"label"`
@@ -44,7 +41,6 @@ type View struct {
 	UpdatedAt      time.Time    `json:"updated_at"`
 }
 
-// View converts a policy to its API form.
 func (p Policy) View() View {
 	return View{
 		Type: p.Type, Label: p.Label,
@@ -56,7 +52,6 @@ func (p Policy) View() View {
 	}
 }
 
-// UpdateInput holds only the fields the caller sent; nil means "leave unchanged".
 type UpdateInput struct {
 	ApproverRoles  *[]string
 	RequesterRoles *[]string
@@ -86,8 +81,6 @@ func NewService(pool *db.Pool, clk clock.Clock) *Service {
 	return &Service{pool: pool, q: dbgen.New(pool), store: NewStore(pool), clock: clk}
 }
 
-// List returns every room type with its policy. It is open to every signed-in role: clients use it to
-// decide which menus and forms to offer, while the server stays the authority on every action.
 func (s *Service) List(ctx context.Context) ([]View, error) {
 	all, err := s.store.All(ctx)
 	if err != nil {
@@ -100,8 +93,6 @@ func (s *Service) List(ctx context.Context) ([]View, error) {
 	return out, nil
 }
 
-// Update changes a policy (BR-20). Only administrators may. The change applies from the next request:
-// bookings already made keep the decision they were made under.
 func (s *Service) Update(ctx context.Context, actor httpx.Principal, roomType string, in UpdateInput) (View, error) {
 	if actor.Role != httpx.RoleAdmin {
 		return View{}, httpx.ErrForbidden
@@ -179,7 +170,6 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, roomType st
 		curPolicy := fromRow(policyRow(cur))
 		before = curPolicy.View()
 
-		// Cross-field rules look at the result of the change, not at the fields alone.
 		finalOpen, finalClose := curPolicy.OpenMinute, curPolicy.CloseMinute
 		if open != nil {
 			finalOpen = *open
@@ -244,8 +234,6 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, roomType st
 	return after, nil
 }
 
-// normalizeRoles checks every role is one of the allowed ones, removes repeats and refuses an empty list:
-// a type nobody may approve, or nobody may book, would be a dead end rather than a policy.
 func normalizeRoles(in []string, allowed []httpx.Role) ([]string, string) {
 	if len(in) == 0 {
 		return nil, "Minimal satu peran harus dipilih."

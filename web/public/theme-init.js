@@ -1,5 +1,4 @@
-// Apply the saved theme before first paint. Keep in sync with context/theme-provider.tsx.
-// A file of its own (not an inline script) so the Content-Security-Policy can say script-src 'self'.
+// Keep in sync with context/theme-provider.tsx.
 try {
   var t = localStorage.getItem('classlab-theme')
   var dark =

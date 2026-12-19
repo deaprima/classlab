@@ -10,8 +10,8 @@ import {
 import { BookingStatusBadge } from './status-badge'
 import { StatusPill } from './status-pill'
 
-describe('status mapping (docs/tasks.md C5)', () => {
-  it('maps every booking status to one of the ten Figma pills', () => {
+describe('status mapping', () => {
+  it('maps every booking status to one of the ten pills', () => {
     expect(BOOKING_PILL).toEqual({
       MENUNGGU: 'Menunggu',
       DISETUJUI: 'Disetujui',

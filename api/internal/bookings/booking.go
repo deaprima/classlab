@@ -11,20 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// Requester is the borrower as shown to approvers: enough to recognise them, nothing more.
 type Requester struct {
 	ID         uuid.UUID `json:"id"`
 	Identifier string    `json:"identifier"`
 	Name       string    `json:"name"`
 }
 
-// Letter is the cover letter of a booking (BR-18).
 type Letter struct {
 	AttachmentID uuid.UUID `json:"attachment_id"`
 	LetterNumber *string   `json:"letter_number"`
 }
 
-// Course is the requester's course context from the student import (BR-24).
 type Course struct {
 	Semester   string  `json:"semester"`
 	CourseCode *string `json:"course_code"`
@@ -32,50 +29,44 @@ type Course struct {
 	ClassName  *string `json:"class_name"`
 }
 
-// RequesterSummary is what an approver sees about the person asking: violation points and course context.
 type RequesterSummary struct {
 	ActivePoints int      `json:"active_points"`
 	Courses      []Course `json:"courses"`
 }
 
 type Booking struct {
-	ID             uuid.UUID       `json:"id"`
-	RoomID         uuid.UUID       `json:"room_id"`
-	Room           rooms.Room      `json:"room"`
-	RequesterID    uuid.UUID       `json:"requester_id"`
-	Requester      Requester       `json:"requester"`
-	StartAt        time.Time       `json:"start_at"`
-	EndAt          time.Time       `json:"end_at"`
-	Purpose        string          `json:"purpose"`
-	Participants   *int            `json:"participants,omitempty"`
-	Notes          *string         `json:"notes,omitempty"`
-	Details        json.RawMessage `json:"details"`
-	Status         string          `json:"status"`
-	ApprovalMode   string          `json:"approval_mode"`
-	ManualReason   *string         `json:"manual_reason"`
-	DecidedBy      *uuid.UUID      `json:"decided_by,omitempty"`
-	DecidedAt      *time.Time      `json:"decided_at,omitempty"`
-	DecisionReason *string         `json:"decision_reason,omitempty"`
-	// GroupID, OccurrenceNo and OccurrenceCount describe a multi-date request (BR-27). A booking made with
-	// a single date has no group and counts as one occurrence.
-	GroupID         *uuid.UUID `json:"group_id"`
-	OccurrenceNo    *int       `json:"occurrence_no"`
-	OccurrenceCount int        `json:"occurrence_count"`
-	ExpiresAt       *time.Time `json:"expires_at"`
-	EditedAt        *time.Time `json:"edited_at"`
-	Letter          *Letter    `json:"letter"`
-	// Use of the room (BR-11, BR-12). The checkout photo is opened through GET /attachments/{id}.
-	CheckedInAt          *time.Time `json:"checked_in_at"`
-	CheckedOutAt         *time.Time `json:"checked_out_at"`
-	CheckoutCondition    *string    `json:"checkout_condition"`
-	CheckoutNote         *string    `json:"checkout_note"`
-	CheckoutAttachmentID *uuid.UUID `json:"checkout_attachment_id"`
-	CreatedAt            time.Time  `json:"created_at"`
-	// RequesterSummary is only on the detail an approver reads.
-	RequesterSummary *RequesterSummary `json:"requester_summary,omitempty"`
+	ID                   uuid.UUID         `json:"id"`
+	RoomID               uuid.UUID         `json:"room_id"`
+	Room                 rooms.Room        `json:"room"`
+	RequesterID          uuid.UUID         `json:"requester_id"`
+	Requester            Requester         `json:"requester"`
+	StartAt              time.Time         `json:"start_at"`
+	EndAt                time.Time         `json:"end_at"`
+	Purpose              string            `json:"purpose"`
+	Participants         *int              `json:"participants,omitempty"`
+	Notes                *string           `json:"notes,omitempty"`
+	Details              json.RawMessage   `json:"details"`
+	Status               string            `json:"status"`
+	ApprovalMode         string            `json:"approval_mode"`
+	ManualReason         *string           `json:"manual_reason"`
+	DecidedBy            *uuid.UUID        `json:"decided_by,omitempty"`
+	DecidedAt            *time.Time        `json:"decided_at,omitempty"`
+	DecisionReason       *string           `json:"decision_reason,omitempty"`
+	GroupID              *uuid.UUID        `json:"group_id"`
+	OccurrenceNo         *int              `json:"occurrence_no"`
+	OccurrenceCount      int               `json:"occurrence_count"`
+	ExpiresAt            *time.Time        `json:"expires_at"`
+	EditedAt             *time.Time        `json:"edited_at"`
+	Letter               *Letter           `json:"letter"`
+	CheckedInAt          *time.Time        `json:"checked_in_at"`
+	CheckedOutAt         *time.Time        `json:"checked_out_at"`
+	CheckoutCondition    *string           `json:"checkout_condition"`
+	CheckoutNote         *string           `json:"checkout_note"`
+	CheckoutAttachmentID *uuid.UUID        `json:"checkout_attachment_id"`
+	CreatedAt            time.Time         `json:"created_at"`
+	RequesterSummary     *RequesterSummary `json:"requester_summary,omitempty"`
 }
 
-// OccurrenceRef is one date of a multi-date request in a create response.
 type OccurrenceRef struct {
 	ID           uuid.UUID `json:"id"`
 	OccurrenceNo int       `json:"occurrence_no"`
@@ -84,7 +75,6 @@ type OccurrenceRef struct {
 	Status       string    `json:"status"`
 }
 
-// GroupResult is the response to a multi-date request (BR-27).
 type GroupResult struct {
 	GroupID      uuid.UUID       `json:"group_id"`
 	Status       string          `json:"status"`
@@ -97,12 +87,12 @@ type GroupResult struct {
 type Event struct {
 	ID         uuid.UUID       `json:"id"`
 	BookingID  uuid.UUID       `json:"booking_id"`
-	ActorID    *uuid.UUID      `json:"actor_id"` // null when the system made the change (job, auto-approval)
-	Kind       string          `json:"kind"`     // STATUS or EDITED
+	ActorID    *uuid.UUID      `json:"actor_id"`
+	Kind       string          `json:"kind"`
 	FromStatus *string         `json:"from_status,omitempty"`
 	ToStatus   string          `json:"to_status"`
 	Reason     *string         `json:"reason,omitempty"`
-	Changes    json.RawMessage `json:"changes,omitempty"` // EDITED: { field: { from, to } }
+	Changes    json.RawMessage `json:"changes,omitempty"`
 	CreatedAt  time.Time       `json:"created_at"`
 }
 

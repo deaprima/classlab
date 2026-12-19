@@ -1,5 +1,4 @@
 // Package app wires configuration, services and routes into one http.Handler.
-// Keeping this out of main lets integration tests drive the real router.
 package app
 
 import (
@@ -37,19 +36,14 @@ const (
 	loginMaxAttempts = 5
 	loginWindow      = 15 * time.Minute
 
-	// maxStreamsPerUser is how many notification streams one user may hold open (tabs, devices).
 	maxStreamsPerUser = 5
 )
 
-// NewRouter wires configuration, services and routes; config.Load has already validated every setting at start.
-// ctx bounds background work owned by the router (the notification listener) and should last as long
-// as the server.
 func NewRouter(ctx context.Context, cfg *config.Config, pool *db.Pool, log *slog.Logger, clk clock.Clock) (http.Handler, error) {
 	hasher := password.NewHasher(cfg.Argon2MemoryKiB, cfg.Argon2Iterations, cfg.Argon2Parallelism)
 
 	types := roomtypes.NewStore(pool)
 
-	// In-app is the only channel for now; Web Push (Phase 8) is added here as one more Medium.
 	notifier := notifications.NewNotifier(notifications.InApp{})
 
 	usersSvc := users.NewService(pool, hasher, clk, users.Options{
@@ -59,11 +53,11 @@ func NewRouter(ctx context.Context, cfg *config.Config, pool *db.Pool, log *slog
 	})
 	tokens := auth.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessExpiry, clk)
 	limiter := auth.NewLoginLimiter(loginMaxAttempts, loginWindow, clk)
-	authSvc := auth.NewService(pool, usersSvc, hasher, tokens, limiter, clk, cfg.RefreshTokenExpiry, log)
+	perIP := auth.NewLoginLimiter(cfg.Business.LoginFailuresPerIP, loginWindow, clk)
+	authSvc := auth.NewService(pool, usersSvc, hasher, tokens, limiter, perIP, clk, cfg.RefreshTokenExpiry, log)
 
 	authenticate := httpx.Authenticate(authSvc)
 
-	// The QR links to the frontend, which is the first allowed CORS origin.
 	publicBaseURL := ""
 	if len(cfg.CORSAllowedOrigins) > 0 {
 		publicBaseURL = cfg.CORSAllowedOrigins[0]
@@ -87,7 +81,6 @@ func NewRouter(ctx context.Context, cfg *config.Config, pool *db.Pool, log *slog
 	notificationsHandler := notifications.NewHandler(
 		notifications.NewService(pool, clk),
 		notifications.NewHub(ctx, pool.Config().ConnString(), log),
-		// A stream ends before the access token it was opened with expires.
 		notifications.StreamOptions{Heartbeat: cfg.SSEHeartbeat, MaxLifetime: cfg.JWTAccessExpiry, MaxPerUser: maxStreamsPerUser},
 		log,
 	)
@@ -96,8 +89,6 @@ func NewRouter(ctx context.Context, cfg *config.Config, pool *db.Pool, log *slog
 	bookingsHandler := bookings.NewHandler(bookings.NewService(pool, clk, types, notifier, files, reportsSvc, bookingSettings(cfg)), cfg.Business.MaxUploadBytes)
 	violationsHandler := violations.NewHandler(violations.NewService(pool, clk, cfg.Business.ViolationWindow))
 
-	// One budget per user for the multipart uploads of letters and photos, and a larger one of its own for the
-	// CSV imports (TU and administrators work in bulk; previews are free).
 	uploadLimit := httpx.LimitUploads(ratelimit.New(cfg.Business.UploadsPerMinute, time.Minute, clk))
 	importLimit := httpx.LimitUploads(ratelimit.New(cfg.Business.ImportsPerMinute, time.Minute, clk), httpx.SkipDryRun())
 
@@ -126,7 +117,6 @@ func NewRouter(ctx context.Context, cfg *config.Config, pool *db.Pool, log *slog
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(httpx.NoStore)
-		// The address an outside uptime monitor watches: Caddy forwards /api/*, but not /health.
 		r.Get("/health", publicHealth(pool))
 		r.Mount("/auth", auth.NewHandler(authSvc, cfg.CookieSecure).Routes(authenticate))
 		r.With(authenticate, httpx.RequirePasswordChanged).Mount("/users", users.NewHandler(usersSvc).Routes())
@@ -153,12 +143,9 @@ func NewRouter(ctx context.Context, cfg *config.Config, pool *db.Pool, log *slog
 	return r, nil
 }
 
-// Version is reported by /health. A release build sets it with
-// -ldflags "-X classlab/api/internal/app.Version=v0.1.0" (see the Dockerfile VERSION argument).
 var Version = "dev"
 
-// publicHealth answers the outside world: whether the API and its database work, and nothing else.
-// Unlike /health it names no version and no component, so it tells a stranger nothing to aim at.
+// publicHealth names no version or component, so it reveals nothing to a stranger.
 func publicHealth(pool *db.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		pingCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -172,8 +159,6 @@ func publicHealth(pool *db.Pool) http.HandlerFunc {
 	}
 }
 
-// health is for the container healthcheck and for operators inside the Docker network; Caddy does
-// not forward it.
 func health(pool *db.Pool, clk clock.Clock) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		pingCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -181,7 +166,7 @@ func health(pool *db.Pool, clk clock.Clock) http.HandlerFunc {
 
 		now := clk.Now().Format(time.RFC3339)
 		if err := pool.Ping(pingCtx); err != nil {
-			// The driver error can name hosts and users, so it goes to the log, not the response.
+			// The driver error can name hosts and users, so it goes to the log only.
 			slog.ErrorContext(r.Context(), "health check: database ping failed", slog.String("error", err.Error()))
 			httpx.JSON(w, http.StatusServiceUnavailable, map[string]any{
 				"status": "unhealthy", "database": "error", "time": now,
@@ -194,7 +179,6 @@ func health(pool *db.Pool, clk clock.Clock) http.HandlerFunc {
 	}
 }
 
-// bookingSettings maps the business configuration (BR-11 to BR-28) to what the booking workflow reads.
 func bookingSettings(cfg *config.Config) bookings.Settings {
 	b := cfg.Business
 	return bookings.Settings{
@@ -206,8 +190,6 @@ func bookingSettings(cfg *config.Config) bookings.Settings {
 	}
 }
 
-// NewJobRunner wires the scheduled jobs (BR-13) with the same business settings the router uses. The caller
-// starts it with Run, so the jobs live exactly as long as the server.
 func NewJobRunner(cfg *config.Config, pool *db.Pool, log *slog.Logger, clk clock.Clock) *jobs.Runner {
 	b := cfg.Business
 	files := attachments.NewService(pool, attachments.NewStorage(cfg.UploadDir), clk, attachments.Limits{

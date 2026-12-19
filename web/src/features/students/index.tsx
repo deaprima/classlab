@@ -34,7 +34,6 @@ const PER_PAGE = 20
 
 type Status = 'all' | 'active' | 'inactive'
 
-/** "Mahasiswa" (Figma): the student accounts TU manages, one by one here or in bulk by CSV. */
 export function Students() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -47,7 +46,6 @@ export function Students() {
     q: search.q,
     is_active: status === 'all' ? undefined : status === 'active',
   })
-  // The total of all students, whatever the filter, for the count beside the title.
   const everyone = useUsers({ role: 'MAHASISWA', per_page: 1 })
   const rows = students.data?.data ?? []
 

@@ -13,7 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// RefreshCookieName is scoped to /api/v1/auth, so the browser never sends it to other endpoints.
+// The cookie is scoped to /api/v1/auth, so the browser never sends it to other endpoints.
 const (
 	RefreshCookieName = "refresh_token"
 	refreshCookiePath = "/api/v1/auth"
@@ -28,15 +28,12 @@ func NewHandler(svc *Service, cookieSecure bool) *Handler {
 	return &Handler{svc: svc, cookieSecure: cookieSecure}
 }
 
-// Routes mounts the public auth endpoints and, behind authenticate, the ones that need a session.
 func (h *Handler) Routes(authenticate func(http.Handler) http.Handler) http.Handler {
 	r := chi.NewRouter()
 	r.Post("/login", h.login)
 	r.Post("/refresh", h.refresh)
 	r.Group(func(r chi.Router) {
 		r.Use(authenticate)
-		// These three stay reachable while a temporary password is pending (BR-24); every other route in
-		// the API sits behind httpx.RequirePasswordChanged.
 		r.Post("/logout", h.logout)
 		r.Get("/me", h.me)
 		r.Post("/change-password", h.changePassword)
@@ -92,7 +89,6 @@ func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
 
 	sess, err := h.svc.Refresh(r.Context(), raw)
 	if err != nil {
-		// Drop the cookie on failure so a client holding a dead token stops sending it.
 		h.clearRefreshCookie(w)
 		httpx.WriteError(w, r, err)
 		return
@@ -153,9 +149,8 @@ func (h *Handler) clearRefreshCookie(w http.ResponseWriter) {
 	})
 }
 
-// clientIP is the address httpx.WithClientInfo resolved: the socket peer, or the proxy-reported one when
-// the peer is a trusted proxy. A client-supplied header alone never counts, or an attacker could dodge the
-// login limiter by rotating it.
+// clientIP is the address resolved by httpx.WithClientInfo; raw client headers would let an
+// attacker dodge the limiter.
 func clientIP(r *http.Request) string {
 	if ip := httpx.ClientInfoFrom(r.Context()).IP; ip != "" {
 		return ip
@@ -181,7 +176,6 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The refresh cookie tells the service which session to keep alive.
 	var raw string
 	if c, err := r.Cookie(RefreshCookieName); err == nil {
 		raw = c.Value

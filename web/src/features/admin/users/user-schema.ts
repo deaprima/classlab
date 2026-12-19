@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-// The API's account rules (decisions.md, Phase 1); the server re-checks them.
 const ROLES = ['MAHASISWA', 'ORGANISASI', 'TU', 'KALAB', 'OB', 'ADMIN'] as const
 
 const name = z
@@ -8,7 +7,6 @@ const name = z
   .trim()
   .min(1, 'Nama wajib diisi.')
   .max(120, 'Nama maksimal 120 karakter.')
-// Email is optional for every role; an empty field means "none".
 const email = z
   .string()
   .trim()
@@ -16,7 +14,6 @@ const email = z
     (v) => v === '' || z.email().safeParse(v).success,
     'Format email tidak valid.'
   )
-// Server minimum is configurable (MIN_PASSWORD_LENGTH, default 10); the server re-checks it.
 const password = z
   .string()
   .min(10, 'Kata sandi minimal 10 karakter.')
@@ -24,7 +21,6 @@ const password = z
 const picName = z.string().trim().max(120, 'Nama PJ maksimal 120 karakter.')
 const picPhone = z.string().trim().max(32, 'Telepon PJ maksimal 32 karakter.')
 
-/** The person in charge (PIC) is required for ORGANISASI accounts and rejected for other roles. */
 function requirePicForOrganisasi(
   v: { role: (typeof ROLES)[number]; pic_name: string; pic_phone: string },
   ctx: z.RefinementCtx

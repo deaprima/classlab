@@ -25,7 +25,6 @@ describe('datetime (WIB)', () => {
   })
 
   it('formats instants in WIB whatever their offset', () => {
-    // 01:00 UTC = 08:00 WIB
     expect(formatTime('2026-10-20T01:00:00Z')).toBe('08:00')
     expect(formatClock('2026-10-20T01:00:05Z')).toBe('08:00:05')
     expect(formatTime('2026-10-20T08:00:00+07:00')).toBe('08:00')
@@ -33,7 +32,6 @@ describe('datetime (WIB)', () => {
   })
 
   it('uses the WIB calendar date, not the UTC one', () => {
-    // 18:00 UTC on the 19th is already 01:00 WIB on the 20th.
     expect(toWibDate('2026-10-19T18:00:00Z')).toBe('2026-10-20')
     expect(todayWib(new Date('2026-10-19T18:00:00Z'))).toBe('2026-10-20')
   })
@@ -57,9 +55,9 @@ describe('datetime (WIB)', () => {
   })
 
   it('finds the Monday of a week', () => {
-    expect(startOfWeek('2026-10-20')).toBe('2026-10-19') // Tuesday
-    expect(startOfWeek('2026-10-19')).toBe('2026-10-19') // Monday
-    expect(startOfWeek('2026-10-25')).toBe('2026-10-19') // Sunday
+    expect(startOfWeek('2026-10-20')).toBe('2026-10-19')
+    expect(startOfWeek('2026-10-19')).toBe('2026-10-19')
+    expect(startOfWeek('2026-10-25')).toBe('2026-10-19')
   })
 
   it('converts between HH:mm and minutes', () => {

@@ -44,6 +44,7 @@ func TestBusinessDefaultsMatchBrief(t *testing.T) {
 		MaxUploadBytes:       5 * megabyte,
 		UploadsPerMinute:     10,
 		ImportsPerMinute:     30,
+		LoginFailuresPerIP:   100,
 	}
 	if got != want {
 		t.Errorf("defaults = %+v\nwant       %+v", got, want)
@@ -101,7 +102,7 @@ func TestBusinessRejectsOutOfRangeValues(t *testing.T) {
 		"IMPORT_MAX_MB":             "0",
 		"MIN_PASSWORD_LENGTH":       "7",
 		"TEMP_PASSWORD_LENGTH":      "4",
-		"REMINDER_CHECKIN_LAST_MIN": "16", // later than CHECKIN_LATE_MIN (15)
+		"REMINDER_CHECKIN_LAST_MIN": "16",
 		"REMINDER_CHECKOUT_MIN":     "0",
 		"AUTO_APPROVE_MAX_POINTS":   "-1",
 		"MAX_ACTIVE_BOOKINGS":       "0",
@@ -155,8 +156,6 @@ func TestBusinessAllowsZeroAutoApprovePoints(t *testing.T) {
 	}
 }
 
-// The example file is what a new developer copies, so it must always start the server and must agree
-// with the defaults in code.
 func TestEnvExampleLoadsAndMatchesDefaults(t *testing.T) {
 	values, err := godotenv.Read("../../../.env.example")
 	if err != nil {
@@ -170,7 +169,6 @@ func TestEnvExampleLoadsAndMatchesDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load with .env.example: %v", err)
 	}
-	// cfg.Business came from the file; blank every variable it names to get the in-code defaults.
 	for k := range values {
 		t.Setenv(k, "")
 	}

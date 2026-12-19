@@ -18,8 +18,6 @@ import (
 
 func testService() *Service { return &Service{} }
 
-// testPolicy is a small, tight policy so every limit is easy to hit: open 07:00 to 21:00, durations of
-// one to four hours, bookable up to seven days ahead.
 func testPolicy() roomtypes.Policy {
 	return roomtypes.Policy{
 		Type: "KELAS", OpenMinute: 7 * 60, CloseMinute: 21 * 60,
@@ -38,7 +36,6 @@ func fieldsOf(details []httpx.ErrorDetail) []string {
 	return out
 }
 
-// outcome flattens what validatePolicyWindow returns into a code and the fields it names.
 func outcome(err error) (code string, fields []string) {
 	if err == nil {
 		return "", nil
@@ -113,12 +110,10 @@ func TestValidatePolicyWindowPrefersTheRoomsOwnHours(t *testing.T) {
 		return roomtypes.PGTime(open), roomtypes.PGTime(closing)
 	}
 
-	// A room may open longer than its type's default window (BR-29).
 	open, closing := hours(6*60, 22*60)
 	if code, _ := outcome(validatePolicyWindow(testPolicy(), open, closing, wib(15, 6, 0), wib(15, 8, 0), now)); code != "" {
 		t.Errorf("room opening at 06:00: %q, want allowed", code)
 	}
-	// And a tighter room window beats the type's wider one.
 	open, closing = hours(9*60, 17*60)
 	if code, _ := outcome(validatePolicyWindow(testPolicy(), open, closing, wib(15, 8, 0), wib(15, 10, 0), now)); code != "OUTSIDE_OPERATING_HOURS" {
 		t.Errorf("08:00 in a room that opens at 09:00: %q, want OUTSIDE_OPERATING_HOURS", code)
@@ -130,7 +125,6 @@ func TestValidatePolicyWindowPrefersTheRoomsOwnHours(t *testing.T) {
 		t.Error("a booking exactly filling the room's window was refused")
 	}
 
-	// The error names the window that applied, so the client can show it.
 	err := validatePolicyWindow(testPolicy(), open, closing, wib(15, 8, 0), wib(15, 10, 0), now)
 	var ce *httpx.CustomDomainError
 	if !errors.As(err, &ce) || len(ce.Details) != 2 || ce.Details[0].Message != "09:00" || ce.Details[1].Message != "17:00" {
@@ -142,7 +136,6 @@ func TestValidatePolicyWindowPrefersTheRoomsOwnHours(t *testing.T) {
 }
 
 func TestValidatePolicyWindowUsesWIBForTheCalendarDay(t *testing.T) {
-	// 20:00 UTC on the 14th is 03:00 WIB on the 15th: "today" for the 7-day limit is the WIB date.
 	now := time.Date(2026, 10, 14, 20, 0, 0, 0, time.UTC)
 	none := pgtype.Time{}
 	if err := validatePolicyWindow(testPolicy(), none, none, wib(22, 8, 0), wib(22, 10, 0), now); err != nil {

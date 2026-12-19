@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// checkoutFormOverhead is room in the request for the text fields and multipart framing around the photo.
 const checkoutFormOverhead = 64 << 10
 
 type checkInRequest struct {
@@ -36,9 +35,6 @@ func (h *Handler) checkIn(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, res)
 }
 
-// checkOut serves POST /bookings/{id}/check-out (multipart: condition, note, photo). The body is read part
-// by part without spooling to a temporary file, and the photo is read one byte past its limit so an oversized
-// file is noticed without loading all of it.
 func (h *Handler) checkOut(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 	id, err := uuid.Parse(chi.URLParam(r, "id"))

@@ -21,17 +21,12 @@ import (
 	"classlab/api/internal/config"
 )
 
-// photoPart describes the file part of a report upload.
 type photoPart struct {
 	filename    string
 	contentType string
 	data        []byte
 }
 
-// The photo fixtures are real pictures, because uploads are decoded and written again as JPEG.
-
-// jpegBytes is a real JPEG padded with trailing zeros up to size. Bytes after the end marker are kept,
-// which lets the size-limit tests hit an exact length.
 func jpegBytes(size int) []byte {
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, image.NewGray(image.Rect(0, 0, 8, 8)), nil); err != nil {
@@ -40,7 +35,6 @@ func jpegBytes(size int) []byte {
 	return pad(buf.Bytes(), size)
 }
 
-// pngBytes is a real PNG. size is ignored because anything after the end chunk is discarded.
 func pngBytes(size int) []byte {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, 8, 8))); err != nil {
@@ -92,7 +86,6 @@ func (e *env) multipartReport(token string, fields map[string]string, photo *pho
 	return req, buf.Bytes(), rec
 }
 
-// postReport files a report and checks the response against the contract.
 func (e *env) postReport(token, room, description string, photo *photoPart) response {
 	e.t.Helper()
 	fields := map[string]string{"room_id": room, "description": description}
@@ -120,7 +113,6 @@ func (e *env) reportEventCount(id string) int {
 	return e.countRows("SELECT count(*) FROM report_events WHERE report_id = $1", id)
 }
 
-// reportAt creates a report for the student in a KELAS room and advances it (as the TU, who approves that type) to the wanted status.
 func (e *env) reportAt(status, student string) string {
 	e.t.Helper()
 	res := e.postReport(e.login(student).accessToken, e.freshRoom(), "Proyektor rusak", nil)
@@ -139,8 +131,6 @@ func (e *env) reportAt(status, student string) string {
 	return id
 }
 
-// addTU creates another active TU account through the API. The account still has a temporary password, which
-// is fine for the tests that only need it to exist as a notification recipient.
 func (e *env) addTU(identifier string) string {
 	e.t.Helper()
 	body := e.newUserBody(identifier)
@@ -150,7 +140,6 @@ func (e *env) addTU(identifier string) string {
 	return res.json()["id"].(string)
 }
 
-// uploadedFiles lists the files stored under <UPLOAD_DIR>/attachments.
 func (e *env) uploadedFiles() []string {
 	e.t.Helper()
 	entries, err := os.ReadDir(filepath.Join(e.cfg.UploadDir, "attachments"))
@@ -239,7 +228,6 @@ func TestCreateReportValidation(t *testing.T) {
 		t.Errorf("JSON body: %d; want 400 (multipart required)", res.Code)
 	}
 
-	// Damage in a room that is switched off can still be reported.
 	inactive := e.freshRoom()
 	if _, err := e.pool.Exec(t.Context(), "UPDATE rooms SET is_active = false WHERE id = $1", inactive); err != nil {
 		t.Fatal(err)
@@ -252,7 +240,6 @@ func TestCreateReportValidation(t *testing.T) {
 	}
 }
 
-// realWebP is a 1x1 lossless WebP (a hand-written file, because the standard library only reads WebP).
 func realWebP() []byte {
 	b, err := base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
 	if err != nil {
@@ -261,7 +248,6 @@ func realWebP() []byte {
 	return b
 }
 
-// Every accepted format comes back as a JPEG (BR-16): the upload is decoded and written again.
 func TestReportPhotoUploadAndDownload(t *testing.T) {
 	e := newEnv(t)
 	tok := e.login(mahasiswaA).accessToken
@@ -274,7 +260,6 @@ func TestReportPhotoUploadAndDownload(t *testing.T) {
 		{"jpeg", &photoPart{"foto.jpg", "image/jpeg", jpegBytes(300)}},
 		{"png", &photoPart{"foto.png", "image/png", pngBytes(300)}},
 		{"webp", &photoPart{"foto.webp", "image/webp", realWebP()}},
-		// The file's own bytes decide, not what the client claims.
 		{"png sent as .php with a text/plain type", &photoPart{"../../evil.php", "text/plain", pngBytes(64)}},
 	} {
 		before := e.uploadedFiles()
@@ -310,13 +295,11 @@ func TestReportPhotoUploadAndDownload(t *testing.T) {
 		if strings.Contains(res.Body.String(), filepath.Join(e.cfg.UploadDir)) || strings.Contains(res.Body.String(), added[0]) {
 			t.Errorf("%s: the response reveals where the file is stored: %s", tc.name, res.Body.String())
 		}
-		// The old per-report route is gone.
 		if old := e.do("GET", "/api/v1/reports/"+id+"/photo", nil, bearer(tok)); old.Code != http.StatusNotFound && old.Code != http.StatusMethodNotAllowed {
 			t.Errorf("%s: GET /reports/{id}/photo = %d; want it removed", tc.name, old.Code)
 		}
 	}
 
-	// An empty file part, as a browser sends when no file was chosen, means no photo.
 	res := e.postReport(tok, room, "Tanpa foto", &photoPart{"", "application/octet-stream", nil})
 	mustStatus(t, res, http.StatusCreated)
 	if res.json()["attachment_id"] != nil {
@@ -370,7 +353,6 @@ func TestReportPhotoRejections(t *testing.T) {
 		t.Errorf("rejected uploads left files behind: %v", files)
 	}
 
-	// Exactly at the limit is fine.
 	if res := e.postReport(tok, room, "Rusak", &photoPart{"a.jpg", "image/jpeg", jpegBytes(limit)}); res.Code != http.StatusCreated {
 		t.Errorf("photo of exactly the limit: %d %s; want 201", res.Code, res.Body.String())
 	}
@@ -391,7 +373,6 @@ func TestReportPhotoAccess(t *testing.T) {
 	get := func(tok, id string) int {
 		return e.do("GET", "/api/v1/attachments/"+id, nil, bearer(tok)).Code
 	}
-	// The uploader, the approver of the room's type, ADMIN, and OB (who handles every damage photo).
 	for name, tok := range map[string]string{"owner": owner, "TU": e.tuToken(), "ADMIN": e.adminToken(), "OB": e.login(obID).accessToken} {
 		if code := get(tok, photoID); code != http.StatusOK {
 			t.Errorf("%s: %d; want 200", name, code)
@@ -406,7 +387,6 @@ func TestReportPhotoAccess(t *testing.T) {
 		t.Errorf("anonymous: %d; want 401", res.Code)
 	}
 
-	// A database row that names something other than one of our own files must never reach the disk.
 	for _, name := range []string{"../../../etc/passwd", `..\..\secret.jpg`, "/etc/passwd", "x.jpg", "attachments/00000000-0000-4000-8000-000000000000.sh"} {
 		if _, err := e.pool.Exec(t.Context(), "UPDATE attachments SET storage_path = $1 WHERE id = $2", name, photoID); err != nil {
 			t.Fatal(err)
@@ -424,7 +404,7 @@ func TestReportVisibilityAndListing(t *testing.T) {
 	roomX, roomY := e.freshRoom(), e.freshRoom()
 
 	a1 := idOf(e.postReport(a, roomX, "a1", nil))
-	e.clock.Add(1e9) // distinct created_at values so the order is defined
+	e.clock.Add(1e9)
 	a2 := idOf(e.postReport(a, roomY, "a2", nil))
 	e.clock.Add(1e9)
 	o1 := idOf(e.postReport(ob, roomX, "o1", nil))
@@ -465,7 +445,6 @@ func TestReportVisibilityAndListing(t *testing.T) {
 		}
 	}
 
-	// Detail: the reporter and the handlers see it with its history; anyone else gets 404.
 	for name, tok := range map[string]string{"reporter": a, "TU": tu, "ADMIN": admin} {
 		res := e.do("GET", "/api/v1/reports/"+a2, nil, bearer(tok))
 		mustStatus(t, res, http.StatusOK)
@@ -484,7 +463,6 @@ func TestReportVisibilityAndListing(t *testing.T) {
 	}
 }
 
-// BR-08: a report moves exactly one step forward. Every pair of statuses is tried.
 func TestReportStatusLifecycle(t *testing.T) {
 	e := newEnv(t)
 	tu := e.tuToken()
@@ -550,7 +528,6 @@ func TestReportStatusUpdateDetails(t *testing.T) {
 		t.Errorf("event note = %q (%v); want it trimmed", note, err)
 	}
 
-	// The reporter is told, with the note.
 	var body string
 	if err := e.pool.QueryRow(t.Context(),
 		"SELECT body FROM notifications WHERE user_id = $1 AND type = 'REPORT_STATUS_CHANGED' AND ref_id = $2", reporter, id).Scan(&body); err != nil {
@@ -560,7 +537,6 @@ func TestReportStatusUpdateDetails(t *testing.T) {
 		t.Errorf("notification body = %q", body)
 	}
 
-	// Only the approver of the room type changes status; others are refused.
 	for name, tok := range map[string]string{
 		"reporter": e.login(mahasiswaA).accessToken, "OB": e.login(obID).accessToken,
 		"ADMIN": e.adminToken(), "KALAB": e.kalabToken(), // neither approves a KELAS room (BR-10)
@@ -606,7 +582,6 @@ func TestReportNotifications(t *testing.T) {
 		t.Errorf("notification = %s %s %q; want REPORT ref and a shortened body", refType, refID, body)
 	}
 
-	// A TU who files a report tells the other approver but not themselves.
 	before := e.notificationCount(tuUserID, "REPORT_CREATED")
 	mustStatus(t, e.postReport(e.tuToken(), room, "Kursi patah", nil), http.StatusCreated)
 	if n := e.notificationCount(tuUserID, "REPORT_CREATED"); n != before {
@@ -616,7 +591,6 @@ func TestReportNotifications(t *testing.T) {
 		t.Errorf("second TU has %d REPORT_CREATED; want 2", n)
 	}
 
-	// ...and handling their own report does not notify them either.
 	own := idOf(e.postReport(e.tuToken(), room, "Lampu mati", nil))
 	notes := e.countRows("SELECT count(*) FROM notifications")
 	mustStatus(t, e.patchReport(e.tuToken(), own, map[string]string{"status": "DITERIMA"}), http.StatusOK)
@@ -624,7 +598,6 @@ func TestReportNotifications(t *testing.T) {
 		t.Errorf("a TU updating their own report created %d notifications", after-notes)
 	}
 
-	// Who is told follows the type of the room (BR-10): the KALAB for a LAB, the TU and the ADMIN for a special room.
 	createdFor := func(roomID, desc string) map[string]int {
 		t.Helper()
 		rep := idOf(e.postReport(e.login(mahasiswaA).accessToken, roomID, desc, nil))
@@ -709,7 +682,6 @@ func TestReportEventsAreAppendOnly(t *testing.T) {
 	}
 }
 
-// A report, its history, its notification and its photo file succeed or fail together.
 func TestReportWritesAreAtomic(t *testing.T) {
 	e := newEnv(t)
 	student := e.login(mahasiswaA).accessToken
@@ -735,7 +707,6 @@ func TestReportWritesAreAtomic(t *testing.T) {
 		return response{rec}
 	}
 
-	// Creating: a failing notification insert leaves no report, no event and no file.
 	breakTable("notifications")
 	if res := create(); res.Code != http.StatusInternalServerError || strings.Contains(res.Body.String(), "injected") {
 		t.Fatalf("create with failing notification: %d %s; want a generic 500", res.Code, res.Body.String())
@@ -745,7 +716,6 @@ func TestReportWritesAreAtomic(t *testing.T) {
 	}
 	repair("notifications")
 
-	// Updating: a failing notification insert leaves status and history untouched.
 	id := e.reportAt("BARU", mahasiswaA)
 	events, notes := e.reportEventCount(id), e.countRows("SELECT count(*) FROM notifications")
 	breakTable("notifications")
@@ -757,7 +727,6 @@ func TestReportWritesAreAtomic(t *testing.T) {
 	}
 	repair("notifications")
 
-	// ...and so does a failing event insert.
 	breakTable("report_events")
 	if res := e.doUnchecked("PATCH", "/api/v1/reports/"+id+"/status", map[string]string{"status": "DITERIMA"}, bearer(tu)); res.Code != http.StatusInternalServerError {
 		t.Fatalf("update with failing event: %d; want 500", res.Code)
@@ -770,7 +739,6 @@ func TestReportWritesAreAtomic(t *testing.T) {
 	mustStatus(t, e.patchReport(tu, id, map[string]string{"status": "DITERIMA"}), http.StatusOK)
 }
 
-// If the photo cannot be written, the report is not created.
 func TestReportIsNotCreatedWhenThePhotoCannotBeStored(t *testing.T) {
 	dir := t.TempDir()
 	blocker := filepath.Join(dir, "not-a-directory")
@@ -788,24 +756,19 @@ func TestReportIsNotCreatedWhenThePhotoCannotBeStored(t *testing.T) {
 	if n := e.countRows("SELECT count(*) FROM damage_reports"); n != 0 {
 		t.Errorf("%d reports stored although the photo was lost", n)
 	}
-	// Reports without a photo do not touch the disk and still work.
 	mustStatus(t, e.postReport(tok, room, "Tanpa foto", nil), http.StatusCreated)
 }
 
-// Phones put the GPS position of a photo into its EXIF block; it must not be stored or served. Uploads are
-// decoded and written again as JPEG, so nothing but pixels survives (BR-16).
 func TestReportPhotoMetadataIsStripped(t *testing.T) {
 	e := newEnv(t)
 	tok := e.login(mahasiswaA).accessToken
 	const secret = "GPS-LAT-6.2088-LON-106.8456"
 
-	// EXIF: big-endian TIFF, one Orientation entry (6 = rotated), the "GPS data" after it.
 	tiff := []byte{'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0}
 	payload := append(append([]byte("Exif\x00\x00"), tiff...), secret...)
 	segment := append([]byte{0xFF, 0xE1, byte((len(payload) + 2) >> 8), byte(len(payload) + 2)}, payload...)
 	plain := jpegBytes(0)
 	withGPS := append(append(append([]byte{}, plain[:2]...), segment...), plain[2:]...)
-	// A payload hidden after the end of the picture must go too.
 	withGPS = append(withGPS, []byte("HIDDEN-PAYLOAD-"+secret)...)
 
 	res := e.postReport(tok, e.freshRoom(), "Rusak", &photoPart{"IMG_0001.jpg", "image/jpeg", withGPS})
@@ -835,9 +798,6 @@ func TestReportPhotoMetadataIsStripped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the served photo no longer decodes: %v", err)
 	}
-	// Orientation 6 turns the picture on its side; the pixels are rotated and the tag is gone. The fixture is
-	// square (8x8), so only the absence of the tag can be checked here; the unit tests of internal/attachments
-	// check that a non-square picture comes out the right way round.
 	if b := img.Bounds(); b.Dx() != 8 || b.Dy() != 8 {
 		t.Errorf("served photo is %dx%d; want 8x8", b.Dx(), b.Dy())
 	}

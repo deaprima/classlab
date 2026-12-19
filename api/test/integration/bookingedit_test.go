@@ -11,7 +11,6 @@ func (e *env) patchBooking(token, id string, body any) response {
 	return e.do("PATCH", "/api/v1/bookings/"+id, body, bearer(token))
 }
 
-// eventKinds lists "KIND to_status" of the booking's events as the API shows them.
 func (e *env) eventKinds(token, id string) []map[string]any {
 	e.t.Helper()
 	res := e.do("GET", "/api/v1/bookings/"+id+"/events", nil, bearer(token))
@@ -67,7 +66,6 @@ func TestEditIsOpenUntilSixtyMinutesBeforeTheStart(t *testing.T) {
 	student := e.login(mahasiswaA).accessToken
 	id := idOf(e.postBooking(student, lab, at(tue, "08:00"), at(tue, "10:00"), nil))
 
-	// Exactly 60 minutes before 08:00 WIB (01:00 UTC): still allowed.
 	e.clock.Set(time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))
 	student = e.login(mahasiswaA).accessToken
 	mustStatus(t, e.patchBooking(student, id, map[string]any{"notes": "bawa laptop"}), http.StatusOK)
@@ -89,7 +87,6 @@ func TestEditingAnApprovedBookingByAPersonSendsItBackUnlessOnlyTheNotesChange(t 
 	mustStatus(t, e.action(kalab, id, "approve", nil), http.StatusOK)
 	before := e.notificationCount(e.userIDOf(kalabID), "BOOKING_EDITED")
 
-	// Notes alone change nothing about the decision.
 	res := e.patchBooking(student, id, map[string]any{"notes": "Mohon siapkan proyektor"})
 	mustStatus(t, res, http.StatusOK)
 	if res.json()["status"] != "DISETUJUI" {
@@ -99,7 +96,6 @@ func TestEditingAnApprovedBookingByAPersonSendsItBackUnlessOnlyTheNotesChange(t 
 		t.Error("approvers were notified of a change they need not act on")
 	}
 
-	// A change to the time needs a fresh decision.
 	e.clock.Add(time.Hour)
 	student = e.login(mahasiswaA).accessToken
 	res = e.patchBooking(student, id, map[string]any{"end_at": at(wed, "11:00")})
@@ -130,14 +126,12 @@ func TestEditingASystemApprovedBookingRunsTheDecisionAgain(t *testing.T) {
 		t.Fatal("fixture should be auto-approved")
 	}
 
-	// Still eligible: it stays approved by the system.
 	res := e.patchBooking(student, id, map[string]any{"purpose": "Diskusi tugas akhir"})
 	mustStatus(t, res, http.StatusOK)
 	if res.json()["status"] != "DISETUJUI" || res.json()["approval_mode"] != "AUTO" {
 		t.Errorf("still eligible: status %v mode %v", res.json()["status"], res.json()["approval_mode"])
 	}
 
-	// A violation earned in the meantime makes it a decision for a person.
 	e.addViolation(mahasiswaA)
 	res = e.patchBooking(student, id, map[string]any{"purpose": "Diskusi tugas akhir lanjutan"})
 	mustStatus(t, res, http.StatusOK)
@@ -187,10 +181,8 @@ func TestEditIsChecked(t *testing.T) {
 		t.Errorf("refused edits left %d events", e.eventCount(id))
 	}
 
-	// A booking can be moved over its own old slot.
 	mustStatus(t, e.patchBooking(student, id, map[string]any{"start_at": at(wed, "09:00"), "end_at": at(wed, "11:00")}), http.StatusOK)
 
-	// Only waiting and approved bookings can be edited.
 	mustStatus(t, e.action(student, id, "cancel", nil), http.StatusOK)
 	if res := e.patchBooking(student, id, map[string]any{"purpose": "x"}); res.Code != http.StatusConflict || res.errorCode() != "INVALID_STATE" {
 		t.Errorf("edit after cancel: %d %s; want 409 INVALID_STATE", res.Code, res.Body.String())

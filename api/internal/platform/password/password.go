@@ -42,7 +42,8 @@ func (h *Hasher) Hash(plain string) (string, error) {
 		base64.RawStdEncoding.EncodeToString(key)), nil
 }
 
-// Verify reads the cost parameters from the stored hash, so changing the config never locks anyone out.
+// Verify reads the cost parameters from the stored hash, so changing the config never locks anyone
+// out.
 func (h *Hasher) Verify(plain, encoded string) (bool, error) {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
@@ -73,8 +74,8 @@ func (h *Hasher) Verify(plain, encoded string) (bool, error) {
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 
-// BurnVerify spends the time of one verification without any account behind it, so a login for an
-// unknown identifier takes as long as one for a real account.
+// BurnVerify spends the time of one verification, so a login for an unknown identifier takes as
+// long as a real one.
 func (h *Hasher) BurnVerify(plain string) {
 	argon2.IDKey([]byte(plain), make([]byte, saltLen), h.iterations, h.memoryKiB, h.parallelism, keyLen)
 }

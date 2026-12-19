@@ -7,13 +7,9 @@ type StepProps = {
   state: StepState
   title: string
   description?: React.ReactNode
-  /** Right-aligned note such as a time. */
   meta?: React.ReactNode
-  /** Draws the connector to the next step. */
   hasNext?: boolean
-  /** Puts the note under the title instead of beside it, for narrow containers. */
   stackMeta?: boolean
-  /** A refusal or a miss: red marker and text. */
   tone?: 'error'
 }
 
@@ -23,7 +19,6 @@ const MARKER: Record<StepState, string> = {
   upcoming: 'border border-line-strong bg-surface text-fg-tertiary',
 }
 
-/** Figma `Stepper Step` / `Timeline Step`: marker, connector, title and note. Render inside an <ol>. */
 export function Step({
   state,
   title,

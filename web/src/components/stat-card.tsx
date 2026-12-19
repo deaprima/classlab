@@ -3,16 +3,13 @@ import { cn } from '@/lib/utils'
 type StatCardProps = {
   title: string
   value: React.ReactNode
-  /** Short change note such as "+2 hari ini". */
   trend?: React.ReactNode
   caption?: React.ReactNode
-  /** Orange dot: something here needs attention. */
   showDot?: boolean
   tone?: 'default' | 'subtle'
   className?: string
 }
 
-/** Figma `Stat Card`: a big number with a title, optional trend and caption. */
 export function StatCard({
   title,
   value,

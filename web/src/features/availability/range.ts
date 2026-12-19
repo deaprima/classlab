@@ -11,10 +11,6 @@ type TimeRange = { date: string; start: string; end: string }
 
 const DEFAULT_LENGTH_MINUTES = 120
 
-/**
- * The range shown when the user has not picked one: the next slot boundary from now, two hours
- * long, inside operating hours. Late in the day it moves to tomorrow morning.
- */
 export function defaultRange(now: Date = new Date()): TimeRange {
   const { slotMinutes, openTime, closeTime } = bookingRules
   const open = minutesOfDay(openTime)
@@ -30,6 +26,21 @@ export function defaultRange(now: Date = new Date()): TimeRange {
   }
   const end = Math.min(start + DEFAULT_LENGTH_MINUTES, close)
   return { date, start: timeFromMinutes(start), end: timeFromMinutes(end) }
+}
+
+type Hours = { open_time: string; close_time: string }
+
+export function searchWindow(hours: Hours[]): { open: string; close: string } {
+  if (hours.length === 0) {
+    return { open: bookingRules.openTime, close: bookingRules.closeTime }
+  }
+  let open = hours[0].open_time
+  let close = hours[0].close_time
+  for (const h of hours) {
+    if (minutesOfDay(h.open_time) < minutesOfDay(open)) open = h.open_time
+    if (minutesOfDay(h.close_time) > minutesOfDay(close)) close = h.close_time
+  }
+  return { open, close }
 }
 
 export function isValidRange(start: string, end: string): boolean {

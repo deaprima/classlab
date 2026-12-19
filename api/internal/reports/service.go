@@ -28,7 +28,6 @@ const (
 	maxNoteRunes        = 500
 )
 
-// statusOrder is the lifecycle of BR-08. A report only ever moves one step forward.
 var statusOrder = []dbgen.ReportStatus{
 	dbgen.ReportStatusBARU, dbgen.ReportStatusDITERIMA, dbgen.ReportStatusDIPROSES, dbgen.ReportStatusSELESAI,
 }
@@ -61,9 +60,6 @@ type ListFilter struct {
 	PerPage int
 }
 
-// visibleTo: a reporter sees their own report, TU and KALAB see the room types they approve, ADMIN
-// reads all, and anyone else (OB included) gets 404 so that another person's report is
-// indistinguishable from a missing one (brief section 3, BR-10).
 func (s *Service) visibleTo(ctx context.Context, actor httpx.Principal, reporterID uuid.UUID, roomType string) error {
 	if actor.UserID == reporterID || actor.Role == httpx.RoleAdmin {
 		return nil
@@ -80,9 +76,6 @@ func (s *Service) visibleTo(ctx context.Context, actor httpx.Principal, reporter
 	return httpx.ErrNotFound
 }
 
-// Create files a report. The photo is checked by its magic bytes and stored under a name we generate.
-// The file is written last inside the transaction, so a failed write rolls the report back, and it is
-// removed again if anything fails afterwards (including the commit).
 func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateInput) (Report, error) {
 	in.Description = strings.TrimSpace(in.Description)
 	var problems []httpx.ErrorDetail
@@ -93,8 +86,6 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 		problems = append(problems, httpx.ErrorDetail{Field: "description", Message: fmt.Sprintf("Deskripsi wajib diisi (maksimal %d karakter).", maxDescriptionRunes)})
 	}
 
-	// The photo is checked and re-encoded before the transaction opens (BR-16): CPU work stays out of it,
-	// and a bad photo is refused before anything is stored.
 	var prepared attachments.Prepared
 	hasPhoto := in.Photo != nil
 	if hasPhoto {
@@ -142,7 +133,7 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 		}
 		created = report
 
-		// The file is written last, so a failed write rolls the report back with it.
+		// Written last, so a failed write rolls the report back with it.
 		if hasPhoto {
 			return stored.Write()
 		}
@@ -157,10 +148,6 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 	return created, nil
 }
 
-// FileIn records a new report, its first history event and the notification to the room type's approvers,
-// through the caller's transaction. Create uses it for POST /reports, and check-out uses it when the room
-// is left with a problem (BR-12), so the booking and its report commit or roll back together. The photo, if
-// any, is already inserted by the caller.
 func (s *Service) FileIn(ctx context.Context, q *dbgen.Queries, reporterID, roomID uuid.UUID, description string, attachment pgtype.UUID, now time.Time) (Report, error) {
 	row, err := q.CreateReport(ctx, dbgen.CreateReportParams{
 		RoomID: roomID, ReporterID: reporterID, Description: description, AttachmentID: attachment, CreatedAt: now,
@@ -186,8 +173,6 @@ func (s *Service) FileIn(ctx context.Context, q *dbgen.Queries, reporterID, room
 }
 
 func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter) ([]Report, int64, error) {
-	// Reporters without a managing role see only their own reports. TU and KALAB see the room types they
-	// approve plus their own; ADMIN sees all.
 	var reporter, viewer pgtype.UUID
 	var roomTypes []string
 	switch {
@@ -197,7 +182,8 @@ func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter)
 		if err != nil {
 			return nil, 0, err
 		}
-		// types is non-nil even when empty: an empty array matches no room type, NULL would match all of them.
+		// Non-nil even when empty: an empty array matches no room type, NULL would match all of
+		// them.
 		roomTypes = types
 		viewer = pgtype.UUID{Bytes: actor.UserID, Valid: true}
 	default:
@@ -263,9 +249,7 @@ func (s *Service) load(ctx context.Context, actor httpx.Principal, id uuid.UUID)
 	return row, nil
 }
 
-// UpdateStatus moves a report exactly one step forward (BR-08), records the event and tells the
-// reporter, all in one transaction. The report row is locked first so that two concurrent updates
-// cannot both pass the one-step check.
+// The row is locked first, so two concurrent updates cannot both pass the check.
 func (s *Service) UpdateStatus(ctx context.Context, actor httpx.Principal, id uuid.UUID, to, note string) (Report, error) {
 	if !actor.HasRole(httpx.RoleTU, httpx.RoleKalab, httpx.RoleAdmin) {
 		return Report{}, httpx.ErrForbidden
@@ -280,8 +264,7 @@ func (s *Service) UpdateStatus(ctx context.Context, actor httpx.Principal, id uu
 		return Report{}, httpx.ValidationError(httpx.ErrorDetail{Field: "note", Message: fmt.Sprintf("Catatan maksimal %d karakter.", maxNoteRunes)})
 	}
 
-	// Only an approver of the room's type may move its reports along (BR-10). A report never changes room,
-	// so the type read here is the one the check needs.
+	// A report never changes room, so the type read here stays valid (BR-10).
 	peek, err := s.q.GetReport(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Report{}, httpx.ErrNotFound
@@ -332,7 +315,6 @@ func (s *Service) UpdateStatus(ctx context.Context, actor httpx.Principal, id uu
 	return updated, nil
 }
 
-// nextStatus is the single status a report may move to from cur, or nil when it is finished.
 func nextStatus(cur dbgen.ReportStatus) *dbgen.ReportStatus {
 	for i, s := range statusOrder {
 		if s == cur && i+1 < len(statusOrder) {

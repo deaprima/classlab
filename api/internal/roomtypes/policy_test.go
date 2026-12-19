@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// The initial policies from brief BR-20, as the migration inserts them.
 func seedPolicies() map[string]Policy {
 	return map[string]Policy{
 		"KELAS":        {Type: "KELAS", ApproverRoles: []httpx.Role{httpx.RoleTU}, RequesterRoles: []httpx.Role{httpx.RoleMahasiswa, httpx.RoleOrganisasi}},
@@ -24,7 +23,6 @@ func seedPolicies() map[string]Policy {
 func TestApprovalAndManagementFollowThePolicy(t *testing.T) {
 	roles := []httpx.Role{httpx.RoleMahasiswa, httpx.RoleOrganisasi, httpx.RoleTU, httpx.RoleKalab, httpx.RoleOB, httpx.RoleAdmin}
 
-	// want[type][role] = {approve, manageRooms}
 	type access struct{ approve, manage bool }
 	want := map[string]map[httpx.Role]access{
 		"KELAS":        {httpx.RoleTU: {true, true}, httpx.RoleAdmin: {false, true}},
@@ -35,7 +33,7 @@ func TestApprovalAndManagementFollowThePolicy(t *testing.T) {
 	}
 	for typ, p := range seedPolicies() {
 		for _, role := range roles {
-			exp := want[typ][role] // zero value = no access
+			exp := want[typ][role]
 			if got := p.CanApprove(role); got != exp.approve {
 				t.Errorf("%s: CanApprove(%s) = %v, want %v", typ, role, got, exp.approve)
 			}

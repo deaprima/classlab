@@ -11,22 +11,20 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ErrUnknownType means no policy row exists for the requested room type.
 var ErrUnknownType = errors.New("unknown room type")
 
-// Store reads policies on every call. The table has five rows and is read by primary key, and reading
-// fresh means an administrator's change applies to the very next request without a cache to invalidate.
+// Store reads policies on every call: five rows by primary key, so a change applies at once without
+// a cache.
 type Store struct {
 	q *dbgen.Queries
 }
 
-// NewStore takes the pool or a transaction, whichever the caller wants the reads to run in.
 func NewStore(db dbgen.DBTX) *Store {
 	return &Store{q: dbgen.New(db)}
 }
 
 func (s *Store) Get(ctx context.Context, roomType string) (Policy, error) {
-	// A value outside the enum would make Postgres raise an error instead of returning no row.
+	// Postgres would raise an error for a value outside the enum instead of returning no row.
 	if !dbgen.RoomType(roomType).Valid() {
 		return Policy{}, ErrUnknownType
 	}
@@ -52,12 +50,10 @@ func (s *Store) All(ctx context.Context) ([]Policy, error) {
 	return out, nil
 }
 
-// RequireApprover returns ErrForbidden unless the actor's role approves this room type.
 func (s *Store) RequireApprover(ctx context.Context, actor httpx.Principal, roomType string) error {
 	return s.require(ctx, roomType, func(p Policy) bool { return p.CanApprove(actor.Role) })
 }
 
-// RequireRoomManager returns ErrForbidden unless the actor may manage rooms and schedules of this type.
 func (s *Store) RequireRoomManager(ctx context.Context, actor httpx.Principal, roomType string) error {
 	return s.require(ctx, roomType, func(p Policy) bool { return p.CanManageRooms(actor.Role) })
 }
@@ -65,7 +61,6 @@ func (s *Store) RequireRoomManager(ctx context.Context, actor httpx.Principal, r
 func (s *Store) require(ctx context.Context, roomType string, allowed func(Policy) bool) error {
 	p, err := s.Get(ctx, roomType)
 	if errors.Is(err, ErrUnknownType) {
-		// A type with no policy cannot be authorised for anyone.
 		return httpx.ErrForbidden
 	}
 	if err != nil {
@@ -77,12 +72,10 @@ func (s *Store) require(ctx context.Context, roomType string, allowed func(Polic
 	return nil
 }
 
-// ApprovableTypes lists the room types role approves, for scoping lists to what a manager may see.
 func (s *Store) ApprovableTypes(ctx context.Context, role httpx.Role) ([]string, error) {
 	return s.typesWhere(ctx, func(p Policy) bool { return p.CanApprove(role) })
 }
 
-// ManageableTypes lists the room types role may manage rooms and schedules for.
 func (s *Store) ManageableTypes(ctx context.Context, role httpx.Role) ([]string, error) {
 	return s.typesWhere(ctx, func(p Policy) bool { return p.CanManageRooms(role) })
 }

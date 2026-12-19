@@ -122,6 +122,50 @@ describe('api client', () => {
     expect(expired).toHaveBeenCalledOnce()
   })
 
+  it('tries the refresh again once when the connection drops', async () => {
+    let calls = 0
+    const refresh: AxiosAdapter = async (config) => {
+      calls++
+      if (calls === 1) {
+        throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config)
+      }
+      return mockAdapter(() => ({
+        status: 200,
+        data: { access_token: 'new-token', expires_in: 900 },
+      }))(config)
+    }
+    useAdapters(
+      mockAdapter((config) =>
+        config.headers.get('Authorization') === 'Bearer new-token'
+          ? { status: 200, data: { ok: true } }
+          : unauthorized
+      ),
+      refresh
+    )
+
+    const { data } = await api.get('/bookings')
+
+    expect(data).toEqual({ ok: true })
+    expect(calls).toBe(2)
+  })
+
+  it('keeps the session when the refresh cannot reach the server', async () => {
+    const expired = vi.fn()
+    setSessionExpiredHandler(expired)
+    useAdapters(
+      mockAdapter(() => unauthorized),
+      async (config) => {
+        throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config)
+      }
+    )
+
+    const error = await api.get('/bookings').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(AxiosError)
+    expect(expired).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().auth.accessToken).toBe('old-token')
+  })
+
   it('does not refresh when login itself answers 401', async () => {
     const refresh = vi.fn(() => ({ status: 200, data: {} }))
     useAdapters(

@@ -33,7 +33,6 @@ vi.mock('@/components/layout/page', () => ({
   ),
 }))
 
-// The camera itself has its own tests; here it just yields a photo.
 vi.mock('@/components/camera-capture', () => ({
   CameraCapture: ({ onCapture }: { onCapture: (b: Blob) => void }) => (
     <button

@@ -57,7 +57,7 @@ describe('requireRole', () => {
   })
 })
 
-describe('sidebar menu per role (DESIGN.md section 5)', () => {
+describe('sidebar menu per role', () => {
   const planned = (role: UserRole) =>
     plannedMenuForRole(role).map((i) => i.title)
   const shown = (role: UserRole) =>

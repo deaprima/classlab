@@ -9,10 +9,8 @@ type Timed = Pick<Booking, 'status' | 'start_at'>
 
 const startMs = (b: Pick<Booking, 'start_at'>) => new Date(b.start_at).getTime()
 
-/** Only waiting or approved bookings can still be changed (BR-26). */
 const CHANGEABLE: readonly BookingStatus[] = ['MENUNGGU', 'DISETUJUI']
 
-/** The owner may edit until `editCutoffMinutes` before the start. The server re-checks. */
 export function canEdit(booking: Timed, now: Date): boolean {
   return (
     CHANGEABLE.includes(booking.status) &&
@@ -21,12 +19,10 @@ export function canEdit(booking: Timed, now: Date): boolean {
   )
 }
 
-/** The owner may cancel a waiting or approved booking that has not started. */
 export function canCancel(booking: Timed, now: Date): boolean {
   return CHANGEABLE.includes(booking.status) && now.getTime() < startMs(booking)
 }
 
-/** Cancelling an approved booking less than 2 hours before the start adds a violation point (BR-14). */
 export function isLateCancel(booking: Timed, now: Date): boolean {
   return (
     booking.status === 'DISETUJUI' &&
@@ -34,7 +30,6 @@ export function isLateCancel(booking: Timed, now: Date): boolean {
   )
 }
 
-/** An edit of an approved booking can send it back to "Menunggu" (BR-26). */
 export function mayNeedReapproval(booking: Pick<Booking, 'status'>): boolean {
   return booking.status === 'DISETUJUI'
 }
@@ -45,12 +40,10 @@ type StatusNote = {
   description: string
 }
 
-/** "23 jam 40 menit" for a span in milliseconds. */
 function span(ms: number): string {
   return formatDuration(Math.max(1, Math.floor(ms / MINUTE)))
 }
 
-/** The note under the title of the detail page: what the status means right now. */
 export function statusNote(
   booking: Pick<
     Booking,
@@ -133,7 +126,6 @@ export function statusNote(
   }
 }
 
-/** Free-text filter of the "Pengajuan Saya" list: room code, room name or activity. */
 export function matchesQuery(
   booking: Pick<Booking, 'purpose'> & {
     room: Pick<Booking['room'], 'code' | 'name'>

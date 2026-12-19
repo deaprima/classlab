@@ -16,10 +16,8 @@ import { useReports } from '../api'
 import { REPORT_FLOW } from '../report-rules'
 
 const route = getRouteApi('/_authenticated/reports/')
-// Each column loads up to this many; the heading shows the real total of the column.
 const COLUMN_LIMIT = 50
 
-/** Laporan Kerusakan for managers (Figma "TU – Laporan"): one column per step, a card per report. */
 export function ReportBoard() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -99,7 +97,6 @@ function Column({
     () => (reports ?? []).filter((r) => !type || r.room.type === type),
     [reports, type]
   )
-  // With a type chosen only the loaded cards can be counted; otherwise the API's total is exact.
   const count = type ? shown.length : (total ?? shown.length)
 
   return (

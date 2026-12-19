@@ -79,7 +79,7 @@ func TestOnlyAnAdministratorChangesAPolicy(t *testing.T) {
 
 	res := e.patchPolicy(e.adminToken(), "KELAS", map[string]any{
 		"max_duration_min": 240, "open_time": "06:00", "approval_policy": "ALWAYS_MANUAL",
-		"approver_roles": []string{"TU", "ADMIN", "TU"}, // a repeat is dropped, not refused
+		"approver_roles": []string{"TU", "ADMIN", "TU"},
 	})
 	mustStatus(t, res, http.StatusOK)
 	got := res.json()
@@ -87,7 +87,6 @@ func TestOnlyAnAdministratorChangesAPolicy(t *testing.T) {
 		!slices.Equal(rolesOf(got["approver_roles"]), []string{"TU", "ADMIN"}) {
 		t.Errorf("updated policy = %v", got)
 	}
-	// Untouched fields keep their values, and the change is what a later read returns.
 	if again := e.policyOf("KELAS"); again["min_duration_min"] != float64(30) || again["max_advance_days"] != float64(30) || again["open_time"] != "06:00" {
 		t.Errorf("policy after the change = %v", again)
 	}
@@ -143,7 +142,6 @@ func TestPolicyChangesAreValidated(t *testing.T) {
 		}
 	}
 
-	// A refused request changes nothing and logs nothing.
 	after := e.policyOf("LAB")
 	if after["updated_at"] != before["updated_at"] || after["open_time"] != before["open_time"] || after["max_duration_min"] != before["max_duration_min"] {
 		t.Errorf("policy moved by refused requests: %v -> %v", before, after)
@@ -152,7 +150,6 @@ func TestPolicyChangesAreValidated(t *testing.T) {
 		t.Errorf("refused changes left %d audit lines", n)
 	}
 
-	// Moving both ends at once is judged as a pair, so a window that is fine as a whole is accepted.
 	mustStatus(t, e.patchPolicy(admin, "LAB", map[string]any{"open_time": "22:00", "close_time": "24:00"}), http.StatusOK)
 	if p := e.policyOf("LAB"); p["open_time"] != "22:00" || p["close_time"] != "24:00" {
 		t.Errorf("window = %v - %v", p["open_time"], p["close_time"])
@@ -165,7 +162,6 @@ func TestPolicyChangesApplyToTheNextBookingOnly(t *testing.T) {
 	student := e.login(mahasiswaA).accessToken
 	room := e.freshRoomOfType("KELAS")
 
-	// A booking made under the old policy stays as it was.
 	existing := e.postBooking(student, room, at(mon, "08:00"), at(mon, "12:00"), nil)
 	mustStatus(t, existing, http.StatusCreated)
 
@@ -179,14 +175,12 @@ func TestPolicyChangesApplyToTheNextBookingOnly(t *testing.T) {
 		t.Errorf("the earlier booking became %s", got)
 	}
 
-	// The booking horizon is policy too: monday is five days after the test clock.
 	mustStatus(t, e.patchPolicy(admin, "KELAS", map[string]any{"max_duration_min": 480, "max_advance_days": 3}), http.StatusOK)
 	res = e.postBooking(student, room, at(mon, "14:00"), at(mon, "15:00"), nil)
 	if res.Code != http.StatusUnprocessableEntity || !strings.Contains(res.Body.String(), `"field":"start_at"`) {
 		t.Errorf("five days ahead with a three day horizon: %d %s", res.Code, res.Body.String())
 	}
 
-	// So are the default hours.
 	mustStatus(t, e.patchPolicy(admin, "KELAS", map[string]any{"max_advance_days": 30, "open_time": "09:00"}), http.StatusOK)
 	res = e.postBooking(student, room, at(wed, "08:00"), at(wed, "10:00"), nil)
 	if res.Code != http.StatusUnprocessableEntity || res.errorCode() != "OUTSIDE_OPERATING_HOURS" {
@@ -210,7 +204,6 @@ func TestChangingApproversMovesTheAuthorityAndTheNotifications(t *testing.T) {
 		t.Fatalf("TU approving a LAB booking: %d, want 403", res.Code)
 	}
 
-	// The administrator hands LABs to TU: authority and notifications follow at once.
 	mustStatus(t, e.patchPolicy(e.adminToken(), "LAB", map[string]any{"approver_roles": []string{"TU"}}), http.StatusOK)
 	second := e.postBooking(student, room, at(tue, "08:00"), at(tue, "10:00"), nil)
 	mustStatus(t, second, http.StatusCreated)
@@ -222,7 +215,6 @@ func TestChangingApproversMovesTheAuthorityAndTheNotifications(t *testing.T) {
 		t.Errorf("KALAB approving after losing LAB: %d, want 403", res.Code)
 	}
 	mustStatus(t, e.action(e.tuToken(), idOf(second), "approve", nil), http.StatusOK)
-	// Reading follows authority too: KALAB no longer sees LAB bookings, TU does.
 	if res := e.do("GET", "/api/v1/bookings/"+idOf(second), nil, bearer(e.kalabToken())); res.Code != http.StatusNotFound {
 		t.Errorf("KALAB reading a LAB booking after the change: %d, want 404", res.Code)
 	}
@@ -231,12 +223,11 @@ func TestChangingApproversMovesTheAuthorityAndTheNotifications(t *testing.T) {
 
 func TestRequesterRolesDecideWhoMayBook(t *testing.T) {
 	e := newEnv(t)
-	room := e.freshRoomOfType("RUANG_SIDANG") // MAHASISWA only
+	room := e.freshRoomOfType("RUANG_SIDANG")
 	org := e.orgToken()
 	if res := e.postBooking(org, room, at(mon, "08:00"), at(mon, "10:00"), nil); res.Code != http.StatusForbidden || res.errorCode() != "ROOM_TYPE_NOT_ALLOWED" {
 		t.Fatalf("organisation booking a sidang room: %d %s, want 403 ROOM_TYPE_NOT_ALLOWED", res.Code, res.errorCode())
 	}
 	mustStatus(t, e.patchPolicy(e.adminToken(), "RUANG_SIDANG", map[string]any{"requester_roles": []string{"MAHASISWA", "ORGANISASI"}}), http.StatusOK)
-	// An organisation always attaches a letter (BR-18).
 	mustStatus(t, e.postBooking(org, room, at(mon, "08:00"), at(mon, "10:00"), map[string]any{"letter_attachment_id": e.letterFor(org)}), http.StatusCreated)
 }

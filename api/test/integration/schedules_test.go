@@ -92,7 +92,6 @@ func TestScheduleOverlapUsesHalfOpenIntervals(t *testing.T) {
 	tok := e.adminToken()
 	mustStatus(t, e.postSchedule(tok, room, "Pagi", at(tue, "08:00"), at(tue, "10:00"), nil), http.StatusCreated)
 
-	// BR-02: 08:00-10:00 and 10:00-12:00 do not collide, nor do 06:00-08:00 and 08:00-10:00.
 	mustStatus(t, e.postSchedule(tok, room, "Sesudah", at(tue, "10:00"), at(tue, "12:00"), nil), http.StatusCreated)
 	mustStatus(t, e.postSchedule(tok, room, "Sebelum", at(tue, "06:00"), at(tue, "08:00"), nil), http.StatusCreated)
 
@@ -109,7 +108,6 @@ func TestScheduleOverlapUsesHalfOpenIntervals(t *testing.T) {
 		}
 	}
 
-	// The same slot in another room, or on another day, is fine.
 	other := e.insertRoom("OVL-2", "KELAS", 30)
 	mustStatus(t, e.postSchedule(tok, other, "Ruang lain", at(tue, "08:00"), at(tue, "10:00"), nil), http.StatusCreated)
 	mustStatus(t, e.postSchedule(tok, room, "Hari lain", at(wed, "08:00"), at(wed, "10:00"), nil), http.StatusCreated)
@@ -159,7 +157,6 @@ func TestRepeatingScheduleExpandsWeekly(t *testing.T) {
 			t.Errorf("unexpected session: %v", s)
 		}
 	}
-	// 20 Oct, 27 Oct, 3 Nov, 10 Nov: `until` is inclusive.
 	want := []string{at("2026-10-20", "13:00"), at("2026-10-27", "13:00"), at("2026-11-03", "13:00"), at("2026-11-10", "13:00")}
 	if !slices.Equal(starts, want) {
 		t.Errorf("sessions = %v; want %v", starts, want)
@@ -168,7 +165,6 @@ func TestRepeatingScheduleExpandsWeekly(t *testing.T) {
 		t.Errorf("rows in database = %d; want 4", n)
 	}
 
-	// until on the very first day gives a single session; the day before the next week excludes it.
 	single := e.postSchedule(e.adminToken(), room, "Satu", at(wed, "08:00"), at(wed, "09:00"),
 		map[string]any{"repeat": map[string]any{"freq": "WEEKLY", "until": "2026-10-27"}})
 	mustStatus(t, single, http.StatusCreated)
@@ -180,9 +176,7 @@ func TestRepeatingScheduleExpandsWeekly(t *testing.T) {
 func TestRepeatingScheduleIsAllOrNothing(t *testing.T) {
 	e := newEnv(t)
 	room := e.insertRoom("ATM-1", "LAB", 30)
-	// Collides only with the third occurrence (3 Nov).
 	e.insertSchedule(room, "Ujian", at("2026-11-03", "14:00"), at("2026-11-03", "16:00"))
-	// Fourth occurrence (10 Nov) collides with an approved booking.
 	e.insertBooking(room, mahasiswaA, "DISETUJUI", "Seminar", at("2026-11-10", "13:30"), at("2026-11-10", "14:30"))
 
 	res := e.postSchedule(e.adminToken(), room, "Jarkom", at(tue, "13:00"), at(tue, "15:00"),
@@ -192,7 +186,6 @@ func TestRepeatingScheduleIsAllOrNothing(t *testing.T) {
 	if got, want := conflictKinds(res), []string{"SCHEDULE", "BOOKING:DISETUJUI"}; !slices.Equal(got, want) {
 		t.Errorf("conflicts = %v; want every collision listed: %v", got, want)
 	}
-	// Only the pre-existing row: the non-conflicting first two sessions must not have been kept.
 	if n := e.countRows("SELECT count(*) FROM room_schedules WHERE room_id = $1", room); n != 1 {
 		t.Errorf("rows in database = %d; want 1 (nothing from the failed request)", n)
 	}
@@ -203,7 +196,6 @@ func TestRepeatingScheduleLimit(t *testing.T) {
 	room := e.insertRoom("LIM-1", "KELAS", 30)
 	tok := e.adminToken()
 
-	// 26 weekly sessions from 20 Oct end on 13 Apr 2027.
 	res := e.postSchedule(tok, room, "Semester", at(tue, "08:00"), at(tue, "09:00"),
 		map[string]any{"repeat": map[string]any{"freq": "WEEKLY", "until": "2027-04-13"}})
 	mustStatus(t, res, http.StatusCreated)
@@ -211,7 +203,6 @@ func TestRepeatingScheduleLimit(t *testing.T) {
 		t.Fatalf("sessions = %d; want 26", n)
 	}
 
-	// One week further would be a 27th session.
 	other := e.insertRoom("LIM-2", "KELAS", 30)
 	res = e.postSchedule(tok, other, "Terlalu panjang", at(tue, "08:00"), at(tue, "09:00"),
 		map[string]any{"repeat": map[string]any{"freq": "WEEKLY", "until": "2027-04-20"}})
@@ -271,7 +262,6 @@ func TestExclusionConstraintBacksUpTheApplicationCheck(t *testing.T) {
 	if err == nil {
 		t.Fatal("database accepted two overlapping schedules for one room")
 	}
-	// Adjacent ranges stay legal at the database level too.
 	e.insertSchedule(room, "Sambungan", at(tue, "10:00"), at(tue, "11:00"))
 }
 
@@ -283,25 +273,21 @@ func TestUpdateSchedule(t *testing.T) {
 	e.insertSchedule(room, "Berikutnya", at(tue, "12:00"), at(tue, "14:00"))
 	path := "/api/v1/schedules/" + id
 
-	// Title only.
 	res := e.do("PATCH", path, map[string]any{"title": " Judul Baru "}, tok)
 	mustStatus(t, res, http.StatusOK)
 	if s := res.json(); s["title"] != "Judul Baru" || s["start_at"] != at(tue, "08:00") {
 		t.Errorf("unexpected schedule: %v", s)
 	}
 
-	// A schedule may move into time it already occupies: it must not conflict with itself.
 	res = e.do("PATCH", path, map[string]any{"start_at": at(tue, "09:00"), "end_at": at(tue, "11:00")}, tok)
 	mustStatus(t, res, http.StatusOK)
 
-	// Only one bound sent: the other keeps its stored value.
 	res = e.do("PATCH", path, map[string]any{"end_at": at(tue, "12:00")}, tok)
 	mustStatus(t, res, http.StatusOK)
 	if res.json()["start_at"] != at(tue, "09:00") || res.json()["end_at"] != at(tue, "12:00") {
 		t.Errorf("unexpected range: %v", res.json())
 	}
 
-	// Touching the next schedule at 12:00 is fine; one minute more is not.
 	res = e.do("PATCH", path, map[string]any{"end_at": at(tue, "12:01")}, tok)
 	if res.Code != http.StatusConflict || res.errorCode() != "BOOKING_CONFLICT" {
 		t.Errorf("overlap on update: %d %s; want 409 BOOKING_CONFLICT", res.Code, res.errorCode())
@@ -310,7 +296,6 @@ func TestUpdateSchedule(t *testing.T) {
 		t.Error("a rejected update changed the row")
 	}
 
-	// Moving onto a live booking conflicts as well.
 	e.insertBooking(room, mahasiswaA, "MENUNGGU", "Latihan", at(tue, "15:00"), at(tue, "16:00"))
 	res = e.do("PATCH", path, map[string]any{"start_at": at(tue, "15:30"), "end_at": at(tue, "16:30")}, tok)
 	mustStatus(t, res, http.StatusConflict)
@@ -360,12 +345,9 @@ func TestDeleteSchedule(t *testing.T) {
 	if res := e.do("DELETE", "/api/v1/schedules/nope", nil, tok); res.Code != http.StatusNotFound {
 		t.Errorf("malformed id: %d; want 404", res.Code)
 	}
-	// The slot is usable again.
 	mustStatus(t, e.postSchedule(e.adminToken(), room, "Pengganti", at(tue, "08:00"), at(tue, "10:00"), nil), http.StatusCreated)
 }
 
-// Manual schedules follow the same authority as rooms (BR-10): the approvers of the room's type and
-// ADMIN write them; everyone else is refused, and a refused request leaves the schedule untouched.
 func TestScheduleWritesFollowRoomTypeAuthority(t *testing.T) {
 	e := newEnv(t)
 	tokens := map[string]string{

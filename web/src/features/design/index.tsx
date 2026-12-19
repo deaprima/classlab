@@ -138,7 +138,6 @@ function Section({
   )
 }
 
-/** Development-only catalog of the Phase 6.0 foundation (tokens, components); see docs/DESIGN.md. */
 export function DesignCatalog() {
   const [view, setView] = useState('pengajuan')
   const [files, setFiles] = useState<string[]>([])
@@ -149,7 +148,7 @@ export function DesignCatalog() {
         <div>
           <p className='type-section text-fg'>Katalog desain</p>
           <p className='type-body-sm text-fg-secondary'>
-            Fondasi Phase 6.0. Hanya tampil di mode dev.
+            Hanya tampil di mode dev.
           </p>
         </div>
         <ThemeToggle />

@@ -1,5 +1,3 @@
--- Reads that serve the API join the room and requester in one query, so list pages never go N+1.
--- occurrence_count is how many rows share the booking's group (0 for a booking that is not in one).
 -- name: GetBooking :one
 SELECT b.id, b.room_id, b.requester_id, b.start_at, b.end_at, b.purpose, b.participants, b.notes,
        b.status, b.decided_by, b.decided_at, b.decision_reason, b.created_at,
@@ -17,7 +15,6 @@ JOIN rooms r ON r.id = b.room_id
 JOIN users u ON u.id = b.requester_id
 WHERE b.id = $1;
 
--- queue_order sorts the approvers' queue: the request that expires soonest first (BR-22).
 -- name: ListBookings :many
 SELECT b.id, b.room_id, b.requester_id, b.start_at, b.end_at, b.purpose, b.participants, b.notes,
        b.status, b.decided_by, b.decided_at, b.decision_reason, b.created_at,
@@ -58,12 +55,10 @@ WHERE (sqlc.narg(requester_id)::uuid IS NULL OR b.requester_id = sqlc.narg(reque
   AND (sqlc.narg(room_types)::text[] IS NULL OR r.type::text = ANY(sqlc.narg(room_types)::text[]))
   AND (sqlc.narg(room_type)::text IS NULL OR r.type::text = sqlc.narg(room_type)::text);
 
--- Plain row, for the transition checks done after the room lock is held.
 -- name: LoadBooking :one
 SELECT * FROM bookings WHERE id = $1;
 
--- Every row of a multi-date request, locked, in date order (BR-27). Approving, rejecting and cancelling a
--- group read it first so two such actions cannot interleave.
+-- Locked in date order, so two decisions on one group cannot interleave (BR-27).
 -- name: LockGroupBookings :many
 SELECT * FROM bookings WHERE group_id = $1 ORDER BY occurrence_no FOR UPDATE;
 
@@ -93,8 +88,6 @@ UPDATE bookings SET
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
--- An edit rewrites everything an owner may change together with the state it leads to (BR-26), so the
--- row is never half-edited. A booking sent back to MENUNGGU loses its earlier decision.
 -- name: UpdateBookingEdit :one
 UPDATE bookings SET
   start_at             = sqlc.arg(start_at),
@@ -117,8 +110,6 @@ UPDATE bookings SET
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
--- actor_id is NULL when the system acts (auto-approval, jobs); kind is STATUS or EDITED, and changes
--- holds { field: { from, to } } for an edit (BR-26).
 -- name: CreateBookingEvent :exec
 INSERT INTO booking_events (booking_id, actor_id, from_status, to_status, reason, kind, changes, created_at)
 VALUES ($1, sqlc.narg(actor_id)::uuid, sqlc.narg(from_status)::booking_status, $2, sqlc.narg(reason), sqlc.arg(kind)::text, sqlc.narg(changes)::jsonb, $3);
@@ -126,25 +117,21 @@ VALUES ($1, sqlc.narg(actor_id)::uuid, sqlc.narg(from_status)::booking_status, $
 -- name: ListBookingEvents :many
 SELECT * FROM booking_events
 WHERE booking_id = $1
--- Events written in one instant would tie on created_at; the status they leave from follows the
--- lifecycle (new -> MENUNGGU -> DISETUJUI -> final), which gives a stable order without a sequence column.
+-- Events of one instant tie on created_at; the lifecycle order breaks the tie.
 ORDER BY created_at,
          CASE from_status WHEN 'MENUNGGU' THEN 1 WHEN 'DISETUJUI' THEN 2 ELSE 0 END,
          id;
 
--- Serialises one requester's booking creations so the quota check below cannot be raced by two
--- requests for different rooms. An advisory lock leaves the users row itself free for other writers.
+-- Serialises one requester's creations, so parallel requests cannot exceed the quota (BR-15).
 -- name: LockRequesterQuota :exec
 SELECT pg_advisory_xact_lock(hashtextextended('booking-quota:' || $1::text, 0));
 
--- What counts against the quota: live requests that are not over yet. A multi-date group counts once
--- (BR-15, BR-27).
+-- A multi-date group counts once (BR-27).
 -- name: CountActiveRequests :one
 SELECT count(DISTINCT COALESCE(group_id, id))
 FROM bookings
 WHERE requester_id = $1 AND status IN ('MENUNGGU', 'DISETUJUI', 'BERLANGSUNG') AND end_at > $2;
 
--- The requester's course context for an approver looking at a booking (BR-24); latest semester first.
 -- name: ListUserCourses :many
 SELECT semester, course_code, course_name, class_name
 FROM user_courses
@@ -152,6 +139,5 @@ WHERE user_id = $1
 ORDER BY semester DESC, course_code NULLS LAST, id
 LIMIT 20;
 
--- Plain rows of one group, for comparing a replayed request with what was stored.
 -- name: ListGroupBookings :many
 SELECT * FROM bookings WHERE group_id = $1 ORDER BY occurrence_no;

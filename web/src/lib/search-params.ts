@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-// Reusable URL search param validators. `.catch(undefined)` drops a malformed value instead of
-// failing the route, so a hand-edited URL still opens the page.
 export const dateParam = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)

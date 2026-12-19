@@ -14,13 +14,10 @@ import {
 } from '@/lib/datetime'
 import { effectiveHours, letterRequired, participantsRequired } from './policy'
 
-// Limits the API enforces beyond the policy (decisions.md, Phase 3 and 5).
 export const PURPOSE_MAX = 200
 export const NOTES_MAX = 1000
 export const LETTER_NUMBER_MAX = 100
-/** MAX_OCCURRENCES of the API (BR-27); the server stays the authority. */
 export const MAX_OCCURRENCES = 14
-/** Booking slots are fixed by BR-01. */
 export const SLOT_MINUTES = 30
 const PARTICIPANTS_MAX = 10000
 
@@ -73,10 +70,8 @@ export type RequestFormValues = z.input<typeof baseSchema>
 
 export type RequestContext = {
   role: UserRole
-  /** Policy of the selected room's type; undefined until a room is chosen. */
   policy?: RoomTypePolicy
   room?: Room
-  /** Injectable so tests are deterministic. */
   now?: () => Date
 }
 
@@ -94,7 +89,6 @@ export const EMPTY_REQUEST: RequestFormValues = {
   letter_number: '',
 }
 
-/** Last date a request may be for under the policy, YYYY-MM-DD. */
 export function lastBookableDate(
   policy: Pick<RoomTypePolicy, 'max_advance_days'>,
   now: Date
@@ -107,10 +101,6 @@ type OccurrenceIssue = {
   message: string
 }
 
-/**
- * What is wrong with one date of a request, or of an edit: slot step, order, the duration limits of
- * the policy, the hours of the room, not in the past, and the advance limit. Empty when it is fine.
- */
 export function occurrenceIssues(
   o: OccurrenceValues,
   ctx: { policy?: RoomTypePolicy; room?: Room; now: Date }
@@ -175,11 +165,6 @@ export function occurrenceIssues(
 
 type Interval = { index: number; start: number; end: number }
 
-/**
- * The request form schema: BR-01 and the policy of the room's type (slot step, duration, hours,
- * advance limit), the letter and headcount rules (BR-18, BR-21), and that the dates of one request
- * do not overlap (BR-27). The server re-checks everything and stays the authority.
- */
 export function createRequestSchema(ctx: RequestContext) {
   const { role, policy, room } = ctx
   const now = ctx.now ?? (() => new Date())
@@ -246,7 +231,6 @@ export function createRequestSchema(ctx: RequestContext) {
   })
 }
 
-/** One date is sent as start_at/end_at, several as `occurrences` (BR-27); never both. */
 export function toCreateBookingRequest(
   v: RequestFormValues
 ): CreateBookingRequest {
@@ -270,7 +254,6 @@ export function toCreateBookingRequest(
   }
 }
 
-/** API field -> form field, for 422 details. */
 export const REQUEST_FIELD_MAP = {
   room_id: 'room_id',
   purpose: 'purpose',

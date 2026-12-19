@@ -27,8 +27,6 @@ type CancelBookingForImportParams struct {
 	ID        uuid.UUID          `json:"id"`
 }
 
-// An academic schedule always wins over a request (BR-23). Only a booking still waiting or approved is
-// cancelled; one that is under way is an import error and never reaches this statement.
 func (q *Queries) CancelBookingForImport(ctx context.Context, arg CancelBookingForImportParams) (int64, error) {
 	result, err := q.db.Exec(ctx, cancelBookingForImport,
 		arg.DecidedBy,
@@ -150,7 +148,6 @@ type DeleteUpcomingImportSchedulesParams struct {
 	StartAt  time.Time   `json:"start_at"`
 }
 
-// Rollback removes what has not started; meetings that already took place stay as history.
 func (q *Queries) DeleteUpcomingImportSchedules(ctx context.Context, arg DeleteUpcomingImportSchedulesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteUpcomingImportSchedules, arg.ImportID, arg.StartAt)
 	if err != nil {
@@ -187,7 +184,6 @@ type ImportAlreadyAppliedParams struct {
 	FileSha256 string     `json:"file_sha256"`
 }
 
-// A file that was applied and not rolled back cannot be applied again (BR-23, BR-24).
 func (q *Queries) ImportAlreadyApplied(ctx context.Context, arg ImportAlreadyAppliedParams) (bool, error) {
 	row := q.db.QueryRow(ctx, importAlreadyApplied, arg.Kind, arg.FileSha256)
 	var exists bool
@@ -327,8 +323,7 @@ type ListRoomsByCodesRow struct {
 	IsActive bool      `json:"is_active"`
 }
 
-// Rooms a schedule file refers to, by the code printed on the door. Inactive rooms come back too so the
-// import can say "inactive" rather than "unknown"; deleted ones do not.
+// Inactive rooms are included, so the import can say "inactive" rather than "unknown".
 func (q *Queries) ListRoomsByCodes(ctx context.Context, arg ListRoomsByCodesParams) ([]ListRoomsByCodesRow, error) {
 	rows, err := q.db.Query(ctx, listRoomsByCodes, arg.OrgUnitID, arg.Codes)
 	if err != nil {
@@ -371,8 +366,6 @@ type ListSchedulesInRangeRow struct {
 	EndAt   time.Time      `json:"end_at"`
 }
 
-// Everything already in the way, for all rooms of the file at once. Both lists are ordered by start so the
-// import can search them instead of comparing every pair.
 func (q *Queries) ListSchedulesInRange(ctx context.Context, arg ListSchedulesInRangeParams) ([]ListSchedulesInRangeRow, error) {
 	rows, err := q.db.Query(ctx, listSchedulesInRange, arg.RoomIds, arg.RangeEnd, arg.RangeStart)
 	if err != nil {
@@ -445,7 +438,6 @@ type ListUsersByIdentifiersRow struct {
 	IsActive   bool      `json:"is_active"`
 }
 
-// Existing accounts for a whole file in one round trip, so planning does not cost a query per row.
 func (q *Queries) ListUsersByIdentifiers(ctx context.Context, identifiers []string) ([]ListUsersByIdentifiersRow, error) {
 	rows, err := q.db.Query(ctx, listUsersByIdentifiers, identifiers)
 	if err != nil {
@@ -475,7 +467,7 @@ const lockUserImport = `-- name: LockUserImport :exec
 SELECT pg_advisory_xact_lock(hashtextextended('import-users', 0))
 `
 
-// Serialises student imports so two of them cannot each plan "create" for the same identifier.
+// Serialises imports, so two of them cannot both plan to create the same identifier.
 func (q *Queries) LockUserImport(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockUserImport)
 	return err
@@ -512,8 +504,7 @@ type UpdateImportedStudentParams struct {
 	ID        uuid.UUID   `json:"id"`
 }
 
-// An import updates the name and email of an existing student and reactivates the account; it never
-// touches the password (BR-24). An empty email in the file leaves the stored one alone.
+// Never touches the password; an empty email keeps the stored one (BR-24).
 func (q *Queries) UpdateImportedStudent(ctx context.Context, arg UpdateImportedStudentParams) error {
 	_, err := q.db.Exec(ctx, updateImportedStudent,
 		arg.Name,

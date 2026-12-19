@@ -23,7 +23,6 @@ func TestLimiterBlocksSixthAttempt(t *testing.T) {
 	if ok {
 		t.Fatal("6th attempt within the window must be blocked")
 	}
-	// Oldest attempt was 5s ago, so it frees up in 15m - 5s.
 	if want := 15*time.Minute - 5*time.Second; retry != want {
 		t.Fatalf("retryAfter = %v; want %v", retry, want)
 	}
@@ -40,7 +39,6 @@ func TestLimiterWindowSlides(t *testing.T) {
 		t.Fatal("third attempt should be blocked")
 	}
 
-	// The first attempt leaves the window at +15m; the second is still inside it.
 	clk.Add(5 * time.Minute)
 	if _, ok := l.Allow("k"); !ok {
 		t.Fatal("one slot should be free once the oldest attempt ages out")
@@ -84,4 +82,22 @@ func TestLimiterSweepsIdleKeys(t *testing.T) {
 	if n := len(l.attempts); n != 1 {
 		t.Fatalf("expected idle keys to be swept, %d keys remain", n)
 	}
+}
+
+func TestReleaseRefundsTheLatestAttempt(t *testing.T) {
+	clk := clock.NewMockClock(epoch)
+	l := New(2, time.Minute, clk)
+
+	for i := 0; i < 5; i++ {
+		if _, ok := l.Allow("ip|1.1.1.1"); !ok {
+			t.Fatalf("attempt %d blocked although every earlier one was released", i)
+		}
+		l.Release("ip|1.1.1.1")
+	}
+	l.Allow("ip|1.1.1.1")
+	l.Allow("ip|1.1.1.1")
+	if _, ok := l.Allow("ip|1.1.1.1"); ok {
+		t.Fatal("third unreleased attempt allowed")
+	}
+	l.Release("unknown")
 }

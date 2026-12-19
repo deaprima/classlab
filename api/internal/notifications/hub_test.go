@@ -9,14 +9,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// testHub returns a hub that never connects to a database: only the fan-out logic is under test.
 func testHub() *Hub {
 	h := NewHub(context.Background(), "", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h.startOnce.Do(func() {}) // Subscribe must not start the real listener
 	return h
 }
 
-// subscribe opens a stream without a cap.
 func subscribe(t *testing.T, h *Hub, user uuid.UUID) *Subscription {
 	t.Helper()
 	s, ok := h.Subscribe(user, 0)
@@ -67,7 +65,6 @@ func TestDeliverReachesOnlyTheNamedUser(t *testing.T) {
 	}
 }
 
-// A stream that stops reading must be dropped, not allowed to block delivery to everyone else.
 func TestSlowSubscriberIsDroppedWithoutBlockingOthers(t *testing.T) {
 	h := testHub()
 	user := uuid.New()
@@ -76,15 +73,15 @@ func TestSlowSubscriberIsDroppedWithoutBlockingOthers(t *testing.T) {
 
 	for range subscriberBuffer {
 		h.deliver(user, uuid.New())
-		<-fast.C // the fast reader keeps up
+		<-fast.C
 	}
-	h.deliver(user, uuid.New()) // one more than the slow reader's buffer holds
+	h.deliver(user, uuid.New())
 
 	if _, open := <-fast.C; !open {
 		t.Error("the fast subscriber was dropped")
 	}
 	drained := 0
-	for range slow.C { // closed after its buffered items
+	for range slow.C {
 		drained++
 	}
 	if drained != subscriberBuffer {

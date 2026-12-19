@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+# Third-party actions are pinned to a full commit SHA, with the release as a comment: a tag can be moved to
+# other code, a commit cannot. Dependabot reads the comment and proposes new SHAs.
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -19,11 +22,21 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
+      # setup-go installs the toolchain line of go.mod; the release binary is built by the golang image in
+      # the Dockerfile. Both must be the same compiler, so a bump of one alone (a Dependabot PR) fails here.
+      - name: Go toolchain matches the Docker image
+        run: |
+          mod="$(sed -n 's/^toolchain go//p' go.mod)"
+          img="$(sed -n 's/^FROM golang:\([0-9.]*\)-alpine.*/\1/p' Dockerfile)"
+          if [ -z "$mod" ] || [ "$mod" != "$img" ]; then
+            echo "::error::go.mod toolchain is go${mod:-<missing>} but the Dockerfile builds with golang:${img}; make them equal."
+            exit 1
+          fi
       - run: go vet ./...
       # The tests start Postgres with testcontainers; Docker is available on the runner.
       - run: go test ./...
@@ -36,11 +49,11 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.33.2
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -58,21 +71,32 @@ jobs:
       - run: pnpm test
       - run: pnpm audit --prod
 
+  # The production images are what actually ships: a base image bump (Node, Go, Caddy, Alpine) can break
+  # the build without touching any code the other jobs run.
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the API image
+        run: docker build --build-arg VERSION=ci -t classlab-api:ci api
+      - name: Build the web image
+        run: docker build -t classlab-web:ci web
+
   smoke:
     runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.33.2
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -90,7 +114,7 @@ jobs:
           SMOKE_SHOTS: ${{ runner.temp }}/smoke-shots
       - name: Keep the screenshot of a failing step
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-screenshots
           path: ${{ runner.temp }}/smoke-shots

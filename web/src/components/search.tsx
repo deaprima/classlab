@@ -2,7 +2,6 @@ import { SearchIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSearch } from '@/context/search-provider'
 
-/** Figma `Search Input` in the Top Bar; opens the command menu. */
 export function Search({
   className = '',
   placeholder = 'Cari halaman',

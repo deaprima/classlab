@@ -27,13 +27,10 @@ import {
 type OccurrenceFieldsProps = {
   hours: { open: string; close: string }
   minDate: string
-  /** Last date the policy allows. */
   maxDate?: string
-  /** Shown beside the "Tambah Tanggal" button, e.g. "Bisa dipilih sampai Jum, 20 Nov 2026". */
   maxDateHint?: string
 }
 
-/** One or more dates, each with its own start and end time (BR-27). */
 export function OccurrenceFields({
   hours,
   minDate,

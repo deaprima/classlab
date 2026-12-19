@@ -39,7 +39,11 @@ import { Page } from '@/components/layout/page'
 import { SegmentedControl } from '@/components/segmented-control'
 import { StatusPill } from '@/components/status-pill'
 import { useAvailability } from '@/features/availability/api'
-import { defaultRange, isValidRange } from '@/features/availability/range'
+import {
+  defaultRange,
+  isValidRange,
+  searchWindow,
+} from '@/features/availability/range'
 import {
   availableGroups,
   groupOf,
@@ -61,7 +65,6 @@ const route = getRouteApi('/_authenticated/schedule')
 
 const NONE: Ranges = {}
 
-/** Jadwal Ruang (Figma): find a free room on the left, see its week on the right. */
 export function Schedule() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -78,7 +81,6 @@ export function Schedule() {
   const end = search.end ?? fallback.end
   const rangeOk = isValidRange(start, end)
 
-  // Requesters see the types they can book; everyone else (TU, Kalab, OB, Admin) sees them all.
   const policies = useMemo(() => {
     const all = policiesQuery.data ?? []
     const own = role ? requestablePolicies(all, role) : []
@@ -111,9 +113,13 @@ export function Schedule() {
       replace: true,
     })
 
-  const times = slotTimes()
+  const searchHours = searchWindow([
+    ...policies,
+    ...(availability.data ?? []).map((r) => r.operating_hours),
+    { open_time: start, close_time: end },
+  ])
+  const times = slotTimes(searchHours.open, searchHours.close)
 
-  // The slots picked belong to one room: choosing another room starts over.
   const [picked, setPicked] = useState<{ roomId: string; ranges: Ranges }>({
     roomId: '',
     ranges: {},

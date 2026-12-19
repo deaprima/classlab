@@ -27,8 +27,9 @@ export function useUsers(query: UserListQuery) {
   })
 }
 
-// onError is only passed through when given: an explicit undefined would replace the default toast
-// handler, since TanStack Query merges mutation options with a spread.
+// onError is only passed through when given: an explicit undefined would
+// replace the default toast handler, since TanStack Query merges mutation
+// options with a spread.
 type MutationOptions = {
   onSuccess?: (user: User) => void
   onError?: (e: unknown) => void
@@ -60,10 +61,8 @@ export function useUpdateUser(options: MutationOptions = {}) {
   })
 }
 
-/**
- * Replaces the password with a random temporary one and ends the user's sessions. The temporary
- * password is returned only once; keep it in the mutation state only, never in a cache or storage.
- */
+// The temporary password is returned only once; keep it out of every cache and
+// storage.
 export function useResetPassword(
   options: { onError?: (e: unknown) => void } = {}
 ) {
@@ -79,7 +78,6 @@ export function useResetPassword(
   })
 }
 
-/** A requester's violations, newest first, with the active points and any running booking block. */
 export function useUserViolations(userId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.users.violations(userId ?? ''),
@@ -93,7 +91,6 @@ export function useUserViolations(userId: string | undefined) {
   })
 }
 
-/** Cancels one violation: its points stop counting. A block already running is lifted separately. */
 export function useAnnulViolation(userId: string) {
   const queryClient = useQueryClient()
   return useMutation({

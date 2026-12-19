@@ -1,4 +1,4 @@
-// Package rooms manages room master data (classrooms, laboratories and special-purpose rooms).
+// Package rooms manages room master data.
 package rooms
 
 import (
@@ -14,7 +14,6 @@ import (
 	"classlab/api/internal/roomtypes"
 )
 
-// Room is the API representation of a room.
 type Room struct {
 	ID         uuid.UUID `json:"id"`
 	OrgUnitID  uuid.UUID `json:"org_unit_id"`
@@ -24,15 +23,12 @@ type Room struct {
 	Capacity   int       `json:"capacity"`
 	Facilities []string  `json:"facilities"`
 	IsActive   bool      `json:"is_active"`
-	// OpenTime and CloseTime are this room's own operating hours (BR-29), "HH:MM" in WIB, or null when the
-	// room follows the default hours of its type.
-	OpenTime  *string `json:"open_time"`
-	CloseTime *string `json:"close_time"`
+	OpenTime   *string   `json:"open_time"`
+	CloseTime  *string   `json:"close_time"`
 }
 
-// Row is the set of room columns every room query returns. qr_token is deliberately not among them: it
-// leaves the database only through the QR endpoints, and only to the room's managers (brief BR-11).
-// Each sqlc row type with these fields converts to it directly.
+// Row is the columns every room query returns. qr_token is deliberately missing: it leaves the
+// database only through the QR endpoints.
 type Row struct {
 	ID         uuid.UUID
 	OrgUnitID  uuid.UUID
@@ -49,7 +45,6 @@ type Row struct {
 	CloseTime  pgtype.Time
 }
 
-// FromRow is exported because availability responses embed the same room shape.
 func FromRow(r Row) Room {
 	facilities := r.Facilities
 	if facilities == nil {
@@ -69,7 +64,6 @@ func FromRow(r Row) Room {
 	}
 }
 
-// NewQRToken returns 32 random bytes as base64url, the secret printed in a room's door QR code.
 func NewQRToken() (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
@@ -78,7 +72,6 @@ func NewQRToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// clockText renders a Postgres time as "HH:MM", or nil for NULL.
 func clockText(t pgtype.Time) *string {
 	m, ok := roomtypes.MinutesOf(t)
 	if !ok {

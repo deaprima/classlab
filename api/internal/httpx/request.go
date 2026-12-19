@@ -13,7 +13,6 @@ import (
 
 const maxJSONBodyBytes = 1 << 20
 
-// DecodeJSON parses a single JSON object, rejecting unknown fields and oversized bodies.
 func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
 	dec.DisallowUnknownFields()
@@ -29,11 +28,9 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 const (
 	defaultPerPage = 20
 	maxPerPage     = 100
-	// maxPage keeps (page-1)*per_page inside the int32 OFFSET the queries take; deeper paging is not a use case.
-	maxPage = 10000
+	maxPage        = 10000
 )
 
-// ParsePage reads ?page= and ?per_page=, rejecting malformed or out-of-range values.
 func ParsePage(r *http.Request) (page, perPage int, err error) {
 	page, perPage = 1, defaultPerPage
 	q := r.URL.Query()
@@ -53,9 +50,7 @@ func ParsePage(r *http.Request) (page, perPage int, err error) {
 	return page, perPage, nil
 }
 
-// ParseTimeParam reads an RFC 3339 timestamp from a query string.
-// A literal "+" in a URL decodes to a space, so "…T08:00:00+07:00" typed unescaped (as in the API
-// examples) arrives as "…T08:00:00 07:00"; restore it rather than rejecting a reasonable request.
+// An unescaped "+" in a URL decodes to a space, so it is restored.
 func ParseTimeParam(r *http.Request, name string) (time.Time, error) {
 	raw := r.URL.Query().Get(name)
 	if raw == "" {

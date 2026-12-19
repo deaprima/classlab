@@ -20,10 +20,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// maxCheckoutNoteRunes is the report description limit: a problem noted at check-out becomes the report text.
 const maxCheckoutNoteRunes = 2000
 
-// PreviousCheckout is how the previous user left the room (BR-11), a picture of the room's starting state.
 type PreviousCheckout struct {
 	CheckedOutAt time.Time `json:"checked_out_at"`
 	Condition    string    `json:"condition"`
@@ -45,8 +43,6 @@ func qrInvalid() error {
 		"QR ruang tidak valid atau sudah diganti. Pindai ulang QR yang terpasang di pintu.", nil, httpx.ErrValidation)
 }
 
-// noEligibleBooking is the 409 of BR-11; when the user has a later booking in the room, details say when
-// its check-in window opens and closes.
 func noEligibleBooking(opens, closes *time.Time) error {
 	var details []httpx.ErrorDetail
 	if opens != nil && closes != nil {
@@ -59,9 +55,8 @@ func noEligibleBooking(opens, closes *time.Time) error {
 		"Tidak ada booking disetujui milik Anda di ruang ini pada jendela check-in.", details, httpx.ErrInvalidState)
 }
 
-// CheckIn starts the use of a room (BR-11). The QR token is compared in constant time, the window is
-// judged from the server clock, and the booking row is locked before its status changes so that a
-// cancellation or the no-show job cannot interleave (brief 4.4).
+// The booking row is locked before its status changes, so a cancellation or the no-show job cannot
+// interleave.
 func (s *Service) CheckIn(ctx context.Context, actor httpx.Principal, in CheckInInput) (CheckInResult, error) {
 	if !isRequester(actor) {
 		return CheckInResult{}, httpx.ErrForbidden
@@ -83,7 +78,8 @@ func (s *Service) CheckIn(ctx context.Context, actor httpx.Principal, in CheckIn
 		q := s.q.WithTx(tx)
 		now := s.clock.Now()
 
-		// An unknown room and a wrong token answer the same, so the response does not tell which rooms exist.
+		// An unknown room and a wrong token answer the same, so the response does not reveal which
+		// rooms exist.
 		room, err := q.GetRoomForCheckin(ctx, in.RoomCode)
 		known := err == nil
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -114,7 +110,7 @@ func (s *Service) CheckIn(ctx context.Context, actor httpx.Principal, in CheckIn
 			opens, closes := next.Add(-s.settings.CheckinEarly), next.Add(s.settings.CheckinLate)
 			return noEligibleBooking(&opens, &closes)
 		}
-		target := candidates[0] // the earliest start when back-to-back bookings overlap the window
+		target := candidates[0]
 
 		if _, err := q.CheckInBooking(ctx, dbgen.CheckInBookingParams{ID: target.ID, Now: pgtype.Timestamptz{Time: now, Valid: true}}); err != nil {
 			return fmt.Errorf("checking in: %w", err)
@@ -164,9 +160,6 @@ type CheckOutResult struct {
 	ReportID *uuid.UUID `json:"report_id"`
 }
 
-// CheckOut ends the use of a room with a photo of how it was left (BR-12). A room left with a problem gets a
-// damage report in the same transaction, with the same photo, and its approvers are told; either everything
-// commits or nothing does. Leaving early frees the rest of the slot, because SELESAI no longer holds it.
 func (s *Service) CheckOut(ctx context.Context, actor httpx.Principal, id uuid.UUID, in CheckOutInput) (CheckOutResult, error) {
 	if !isRequester(actor) {
 		return CheckOutResult{}, httpx.ErrForbidden
@@ -187,7 +180,6 @@ func (s *Service) CheckOut(ctx context.Context, actor httpx.Principal, id uuid.U
 	if in.Photo == nil {
 		problems = append(problems, httpx.ErrorDetail{Field: "photo", Message: "photo wajib diunggah."})
 	}
-	// The photo is checked and re-encoded before the transaction opens (BR-16): CPU work stays out of it.
 	var prepared attachments.Prepared
 	if in.Photo != nil {
 		p, err := s.files.PreparePhoto(in.Photo, "photo")
@@ -258,7 +250,7 @@ func (s *Service) CheckOut(ctx context.Context, actor httpx.Principal, id uuid.U
 		}
 		result.Booking = fromRow(view)
 
-		// The file is written last, so a failed write rolls everything above back.
+		// Written last, so a failed write rolls everything above back.
 		return stored.Write()
 	})
 	if err != nil {
@@ -270,7 +262,6 @@ func (s *Service) CheckOut(ctx context.Context, actor httpx.Principal, id uuid.U
 	return result, nil
 }
 
-// Checkout is one row of the check-out feed that OB and the managers read to see how rooms were left.
 type Checkout struct {
 	BookingID    uuid.UUID `json:"booking_id"`
 	RoomID       uuid.UUID `json:"room_id"`
@@ -291,7 +282,6 @@ type CheckoutFilter struct {
 	PerPage int
 }
 
-// Checkouts lists the latest check-outs. OB and ADMIN see every room; TU and KALAB the room types they approve.
 func (s *Service) Checkouts(ctx context.Context, actor httpx.Principal, f CheckoutFilter) ([]Checkout, int64, error) {
 	var roomTypes []string
 	switch {

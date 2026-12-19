@@ -24,11 +24,9 @@ import { useUnreadCount } from '@/features/notifications/api'
 import { navGroupsForRole } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 
-/** DESIGN.md 3.1: a fixed 240 px sidebar with MENU and AKUN sections; a drawer on mobile. */
 export function AppSidebar() {
   const role = useAuthStore((state) => state.auth.user?.role)
   const unread = useUnreadCount().data ?? 0
-  // Requests waiting for this approver's decision, shown as the orange badge of "Approval".
   const isApprover = hasRole(role ? { role } : null, ACCESS.approveBookings)
   const waiting =
     useBookings({ status: 'MENUNGGU', per_page: 1 }, isApprover).data?.meta

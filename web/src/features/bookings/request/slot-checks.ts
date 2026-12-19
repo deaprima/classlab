@@ -13,9 +13,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 
 type SlotCheck = {
-  /** True when every date is free, false when any is taken, null while unknown. */
   free: boolean | null
-  /** What occupies the slots, with the date, for the summary. */
   conflicts: ConflictItem[]
 }
 
@@ -28,10 +26,6 @@ function complete(o: OccurrenceValues): boolean {
   )
 }
 
-/**
- * Advisory answer to "is this room free on every chosen date?" before the user submits (the
- * "Slot tersedia" / "Bentrok" card of the summary). The server checks again and stays authoritative.
- */
 export function useSlotCheck(
   roomId: string,
   occurrences: readonly OccurrenceValues[]

@@ -23,7 +23,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// errBadCredentials is deliberately identical for "no such user", "wrong password" and "inactive account".
+// errBadCredentials is deliberately the same for an unknown user, a wrong password and an inactive
+// account.
 var errBadCredentials = httpx.NewCustomError(http.StatusUnauthorized, "UNAUTHENTICATED",
 	"Identifier atau password salah.", nil, httpx.ErrUnauthenticated)
 
@@ -37,26 +38,26 @@ type Service struct {
 	hasher     *password.Hasher
 	tokens     *TokenIssuer
 	limiter    *LoginLimiter
+	perIP      *LoginLimiter
 	clock      clock.Clock
 	refreshTTL time.Duration
 	log        *slog.Logger
 }
 
 func NewService(pool *db.Pool, usersSvc *users.Service, hasher *password.Hasher, tokens *TokenIssuer,
-	limiter *LoginLimiter, clk clock.Clock, refreshTTL time.Duration, log *slog.Logger) *Service {
+	limiter, perIP *LoginLimiter, clk clock.Clock, refreshTTL time.Duration, log *slog.Logger) *Service {
 	return &Service{
 		pool: pool, q: dbgen.New(pool), users: usersSvc, hasher: hasher, tokens: tokens,
-		limiter: limiter, clock: clk, refreshTTL: refreshTTL, log: log,
+		limiter: limiter, perIP: perIP, clock: clk, refreshTTL: refreshTTL, log: log,
 	}
 }
 
-// Session is what a successful login or refresh hands back to the HTTP layer.
 type Session struct {
 	AccessToken      string
 	ExpiresIn        int
 	RefreshToken     string
 	RefreshExpiresAt time.Time
-	User             *users.User // only set on login
+	User             *users.User
 }
 
 type RateLimitedError struct{ RetryAfter time.Duration }
@@ -64,8 +65,8 @@ type RateLimitedError struct{ RetryAfter time.Duration }
 func (e *RateLimitedError) Error() string { return "login rate limited" }
 func (e *RateLimitedError) Unwrap() error { return httpx.ErrRateLimited }
 
-// Authenticate implements httpx.Authenticator. It checks the database on every call so that
-// deactivated accounts and role changes apply immediately.
+// Authenticate reads the database on every call, so deactivation and role changes apply
+// immediately.
 func (s *Service) Authenticate(ctx context.Context, bearer string) (httpx.Principal, error) {
 	id, err := s.tokens.Verify(bearer)
 	if err != nil {
@@ -84,7 +85,6 @@ func (s *Service) Authenticate(ctx context.Context, bearer string) (httpx.Princi
 	return httpx.Principal{UserID: u.ID, Role: httpx.Role(u.Role), MustChangePassword: u.MustChangePassword}, nil
 }
 
-// Login verifies credentials. clientIP only feeds the rate-limit key.
 func (s *Service) Login(ctx context.Context, identifier, plainPassword, clientIP string) (*Session, error) {
 	identifier = strings.TrimSpace(identifier)
 	if identifier == "" || plainPassword == "" {
@@ -101,6 +101,12 @@ func (s *Service) Login(ctx context.Context, identifier, plainPassword, clientIP
 	limitKey := strings.ToLower(identifier) + "|" + clientIP
 	if retryAfter, ok := s.limiter.Allow(limitKey); !ok {
 		s.log.WarnContext(ctx, "login rate limited", slog.String("identifier_ref", identifierRef(identifier)))
+		return nil, &RateLimitedError{RetryAfter: retryAfter}
+	}
+	// Counted up front and released on success, so only failures stay counted.
+	ipKey := "ip|" + clientIP
+	if retryAfter, ok := s.perIP.Allow(ipKey); !ok {
+		s.log.WarnContext(ctx, "login rate limited for the address", slog.String("identifier_ref", identifierRef(identifier)))
 		return nil, &RateLimitedError{RetryAfter: retryAfter}
 	}
 
@@ -128,6 +134,7 @@ func (s *Service) Login(ctx context.Context, identifier, plainPassword, clientIP
 	}
 
 	s.limiter.Reset(limitKey)
+	s.perIP.Release(ipKey)
 
 	raw, hash, err := newRefreshToken()
 	if err != nil {
@@ -157,8 +164,12 @@ func (s *Service) Login(ctx context.Context, identifier, plainPassword, clientIP
 	}, nil
 }
 
-// Refresh rotates the refresh token. Presenting a token that was already rotated or revoked means
-// it may have been stolen, so the whole family (every token descended from one login) is revoked.
+// refreshReuseGrace lets a token be presented once more after its rotation, because the response
+// carrying the new cookie can be lost on a bad connection.
+const refreshReuseGrace = 30 * time.Second
+
+// Reusing a rotated token may mean it was stolen, so the whole family is revoked, except within
+// refreshReuseGrace.
 func (s *Service) Refresh(ctx context.Context, rawToken string) (*Session, error) {
 	if rawToken == "" {
 		return nil, errSessionExpired
@@ -189,14 +200,20 @@ func (s *Service) Refresh(ctx context.Context, rawToken string) (*Session, error
 		}
 		userID = tok.UserID
 
-		// Returning nil (not an error) keeps the revocation: an error would roll the transaction back.
+		// Returning nil keeps the revocation: an error would roll the transaction back.
 		revokeFamily := func(reason string) error {
 			rejected = reason
 			return q.RevokeRefreshTokenFamily(ctx, dbgen.RevokeRefreshTokenFamilyParams{FamilyID: tok.FamilyID, RevokedAt: revokedAt})
 		}
 
 		if tok.RevokedAt.Valid {
-			return revokeFamily("reuse_detected")
+			graced, err := s.withinReuseGrace(ctx, q, tok.FamilyID, tok.RotatedAt, now)
+			if err != nil {
+				return err
+			}
+			if !graced {
+				return revokeFamily("reuse_detected")
+			}
 		}
 		if !now.Before(tok.ExpiresAt) {
 			return revokeFamily("expired")
@@ -209,8 +226,8 @@ func (s *Service) Refresh(ctx context.Context, rawToken string) (*Session, error
 			return revokeFamily("inactive_user")
 		}
 
-		if err := q.RevokeRefreshToken(ctx, dbgen.RevokeRefreshTokenParams{ID: tok.ID, RevokedAt: revokedAt}); err != nil {
-			return fmt.Errorf("revoking rotated token: %w", err)
+		if err := q.RotateRefreshTokenFamily(ctx, dbgen.RotateRefreshTokenFamilyParams{FamilyID: tok.FamilyID, RotatedAt: revokedAt}); err != nil {
+			return fmt.Errorf("retiring rotated tokens: %w", err)
 		}
 		expiresAt = now.Add(s.refreshTTL)
 		if err := q.CreateRefreshToken(ctx, dbgen.CreateRefreshTokenParams{
@@ -244,7 +261,21 @@ func (s *Service) Refresh(ctx context.Context, rawToken string) (*Session, error
 	}, nil
 }
 
-// Logout revokes the whole family of the presented refresh token, if it belongs to the caller.
+// A family without a live token was ended on purpose and must stay ended.
+func (s *Service) withinReuseGrace(ctx context.Context, q *dbgen.Queries, family uuid.UUID, rotatedAt pgtype.Timestamptz, now time.Time) (bool, error) {
+	if !rotatedAt.Valid || now.Sub(rotatedAt.Time) > refreshReuseGrace {
+		return false, nil
+	}
+	live, err := q.FamilyHasLiveRefreshToken(ctx, dbgen.FamilyHasLiveRefreshTokenParams{FamilyID: family, ExpiresAt: now})
+	if err != nil {
+		return false, fmt.Errorf("checking refresh token family: %w", err)
+	}
+	if live {
+		s.log.InfoContext(ctx, "refresh token reused inside the grace period", slog.String("family_id", family.String()))
+	}
+	return live, nil
+}
+
 func (s *Service) Logout(ctx context.Context, actor httpx.Principal, rawToken string) error {
 	if rawToken == "" {
 		return nil
@@ -264,17 +295,13 @@ func (s *Service) Me(ctx context.Context, actor httpx.Principal) (users.User, er
 	return s.users.Profile(ctx, actor.UserID)
 }
 
-// identifierRef is a short, stable stand-in for an identifier in logs. The raw value is not logged:
-// people mistype their password into the identifier field, so it can hold a credential. The
-// reference still lets an operator see that several failures came from the same account.
+// identifierRef stands in for an identifier in logs: people mistype their password into that field,
+// so the raw value is never logged.
 func identifierRef(identifier string) string {
 	sum := sha256.Sum256([]byte(strings.ToLower(identifier)))
 	return hex.EncodeToString(sum[:4])
 }
 
-// ChangePassword replaces the caller's password after checking the current one (BR-24). Every other
-// session ends; the one that made the change, identified by its refresh token, stays. A temporary
-// password stops being temporary here: must_change_password is cleared.
 func (s *Service) ChangePassword(ctx context.Context, actor httpx.Principal, rawRefreshToken, current, next string) error {
 	var problems []httpx.ErrorDetail
 	if current == "" {
@@ -284,7 +311,6 @@ func (s *Service) ChangePassword(ctx context.Context, actor httpx.Principal, raw
 	if current != "" && current == next {
 		problems = append(problems, httpx.ErrorDetail{Field: "new_password", Message: "Password baru harus berbeda dari password saat ini."})
 	}
-	// Field names in the details follow the request body, not the service's internal names.
 	for i := range problems {
 		if problems[i].Field == "password" {
 			problems[i].Field = "new_password"
@@ -294,7 +320,7 @@ func (s *Service) ChangePassword(ctx context.Context, actor httpx.Principal, raw
 		return httpx.ValidationError(problems...)
 	}
 
-	// Someone holding a stolen access token could otherwise guess the current password at full speed.
+	// A stolen access token must not allow guessing the password at full speed.
 	limitKey := "change-password|" + actor.UserID.String()
 	if retryAfter, ok := s.limiter.Allow(limitKey); !ok {
 		return &RateLimitedError{RetryAfter: retryAfter}
@@ -312,7 +338,6 @@ func (s *Service) ChangePassword(ctx context.Context, actor httpx.Principal, raw
 		return fmt.Errorf("verifying current password for user %s: %w", actor.UserID, err)
 	}
 	if !match {
-		// 422, not 401: the session is fine, and the client treats 401 as "log in again".
 		return httpx.ValidationError(httpx.ErrorDetail{Field: "current_password", Message: "Password saat ini salah."})
 	}
 	s.limiter.Reset(limitKey)

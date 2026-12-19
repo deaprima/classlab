@@ -9,7 +9,6 @@ import { DoorPlate } from './door-plate'
 import { Reveal } from './motion'
 import { ScheduleStrip } from './schedule-strip'
 
-/** The capsule nav: it gets a soft shadow once the page scrolls, so it reads as floating above the content. */
 export function Nav() {
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
@@ -55,7 +54,6 @@ export function Nav() {
   )
 }
 
-/** Hero: headline and buttons on the left, the door sign on the right, the day's schedule strip under both. */
 export function Hero() {
   return (
     <section aria-labelledby='hero-title'>

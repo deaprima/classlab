@@ -10,15 +10,10 @@ import (
 	"classlab/api/internal/httpx"
 )
 
-// typeSpec is what one room type asks of a booking beyond the policy table (brief BR-20): extra
-// requirements and the shape of the free-form details object. Adding a field for a type means adding it
-// here, not branching on the type elsewhere.
+// Add per-type fields here instead of branching on the type elsewhere.
 type typeSpec struct {
-	// participantsRequired makes the head count mandatory (an auditorium needs one, BR-21).
 	participantsRequired bool
-	// detailFields lists the keys of the details object this type accepts. The MVP defines none, so only
-	// an empty object is valid; the place is here so such fields can be added without a schema change.
-	detailFields []string
+	detailFields         []string
 }
 
 var typeSpecs = map[string]typeSpec{
@@ -27,8 +22,6 @@ var typeSpecs = map[string]typeSpec{
 
 func specFor(roomType string) typeSpec { return typeSpecs[roomType] }
 
-// normalizeDetails validates the details object of a booking and returns it as compact JSON. A missing
-// value means "{}". It must be a JSON object, and every key must be one the room type defines.
 func normalizeDetails(roomType string, raw json.RawMessage) ([]byte, []httpx.ErrorDetail) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {

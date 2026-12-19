@@ -1,6 +1,5 @@
-// Package violations records the points a requester earns for not showing up, not checking out, or
-// cancelling late, and blocks new requests when too many are active (brief BR-14). Recording is a function
-// that runs inside the caller's transaction, so a violation exists exactly when the thing that caused it does.
+// Package violations records the points a requester earns for not showing up, not checking out or
+// cancelling late, and blocks new requests when too many are active (BR-14).
 package violations
 
 import (
@@ -16,16 +15,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Settings are the BR-14 values from configuration.
 type Settings struct {
-	Window    time.Duration // how far back points still count (VIOLATION_WINDOW_DAYS)
-	Threshold int           // active points that trigger a block (BLOCK_THRESHOLD_POINTS)
-	BlockFor  time.Duration // how long the block lasts (BLOCK_DAYS)
+	Window    time.Duration
+	Threshold int
+	BlockFor  time.Duration
 }
 
-// Record stores one violation of kind for a booking. Recording the same kind for the same booking again
-// does nothing, so a job that runs twice cannot double the points. When the user's active points reach
-// the threshold the user is blocked and told, once; a block that already stands is not extended.
 func Record(ctx context.Context, q *dbgen.Queries, notifier *notifications.Notifier, s Settings, userID, bookingID uuid.UUID, kind dbgen.ViolationKind, points int, now time.Time) error {
 	n, err := q.InsertViolation(ctx, dbgen.InsertViolationParams{
 		UserID: userID, BookingID: bookingID, Kind: kind, Points: int32(points), CreatedAt: now,
@@ -61,7 +56,6 @@ func Record(ctx context.Context, q *dbgen.Queries, notifier *notifications.Notif
 	}, now)
 }
 
-// ActivePoints sums the points that are not annulled and still inside the window.
 func ActivePoints(ctx context.Context, q *dbgen.Queries, s Settings, userID uuid.UUID, now time.Time) (int, error) {
 	n, err := q.SumActiveViolationPoints(ctx, dbgen.SumActiveViolationPointsParams{UserID: userID, CreatedAt: now.Add(-s.Window)})
 	if err != nil {

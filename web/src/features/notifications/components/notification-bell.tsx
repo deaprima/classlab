@@ -14,7 +14,6 @@ import { NotificationItem } from './notification-item'
 
 const PREVIEW = 6
 
-/** Header badge (brief.md 7.2) with the latest notifications in a popover. */
 export function NotificationBell() {
   const [open, setOpen] = useState(false)
   const unread = useUnreadCount()

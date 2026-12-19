@@ -72,7 +72,6 @@ const isUsersPreview = (p: ImportPreview): p is ImportUsersPreview =>
 const isUsersResult = (r: ImportResult): r is ImportUsersResult =>
   'credentials' in r
 
-/** The three steps of one import: upload the CSV, read the preview, apply and read the result. */
 export function ImportWizard({ kind }: { kind: ImportKind }) {
   const [stage, setStage] = useState<Stage>({ step: 1 })
   const [fileError, setFileError] = useState<string | null>(null)
@@ -102,7 +101,6 @@ export function ImportWizard({ kind }: { kind: ImportKind }) {
           }),
         onError: (error) => {
           const api = getApiError(error)
-          // Content problems come as 422 IMPORT_INVALID with a line and column per detail.
           if (api?.code === 'IMPORT_INVALID') {
             setStage({
               step: 2,
@@ -367,7 +365,6 @@ function ErrorTable({ errors }: { errors: ImportRowError[] }) {
   )
 }
 
-/** What applying will do: the bookings a schedule import cancels, or the accounts it creates and updates. */
 function Consequences({ preview }: { preview: ImportPreview }) {
   if (isUsersPreview(preview)) {
     return (
@@ -470,7 +467,6 @@ function scheduleResultLine(r: ScheduleApplyResult): string {
   return `${r.rows} baris menjadi ${r.occurrences.toLocaleString('id-ID')} pertemuan; ${r.bookings_cancelled} booking dibatalkan.`
 }
 
-/** The one-time temporary passwords: shown here and saved as a CSV built in the browser, never stored. */
 function Credentials({ result }: { result: ImportUsersResult }) {
   const rows = result.credentials
   if (rows.length === 0) {

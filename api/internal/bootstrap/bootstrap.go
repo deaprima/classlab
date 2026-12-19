@@ -1,6 +1,5 @@
-// Package bootstrap creates what a fresh production database needs before anyone can sign in: the
-// organisation unit and the first administrator. The dev seed refuses to run in production, so this
-// is the only way in; everything else is done from the web app by that administrator.
+// Package bootstrap creates the organisation unit and first administrator of a production database,
+// where the dev seed refuses to run.
 package bootstrap
 
 import (
@@ -22,27 +21,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// DefaultOrgUnit is the name the dev seed uses too, so a database seeded once and one bootstrapped
-// share the same unit.
+// DefaultOrgUnit matches the dev seed, so both share the same unit.
 const DefaultOrgUnit = "Rumpun TI"
 
-// ErrExists is returned when the identifier already belongs to an account; nothing is changed.
 var ErrExists = errors.New("an account with this identifier already exists")
 
-// Same rule the user API applies to NIM/NIP.
 var identifierPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{3,64}$`)
 
-// Admin describes the first administrator.
 type Admin struct {
 	Identifier string
 	Name       string
-	// Email is optional.
-	Email string
-	// OrgUnit is created when missing; DefaultOrgUnit when empty.
-	OrgUnit string
+	Email      string
+	OrgUnit    string
 }
 
-// ValidationError says which input is wrong, in words for the person at the terminal.
 type ValidationError struct{ Message string }
 
 func (e *ValidationError) Error() string { return e.Message }
@@ -71,9 +63,6 @@ func (a *Admin) validate() error {
 	return nil
 }
 
-// CreateAdmin makes the organisation unit when it is missing and an ADMIN account that must change
-// its password at first sign-in. It returns the temporary password, which exists nowhere else: only
-// its hash is stored, and the caller is expected to show it once.
 func CreateAdmin(
 	ctx context.Context,
 	pool *db.Pool,

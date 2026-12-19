@@ -38,7 +38,6 @@ const route = getRouteApi('/_authenticated/rooms/$id')
 
 const DAYS_SHOWN = 8
 
-/** Detail Ruang (Figma): the room's facts, its free slots for the coming days, and a request panel. */
 export function RoomDetail() {
   const { id } = route.useParams()
   const search = route.useSearch()

@@ -19,7 +19,6 @@ import { summaryNumber } from './rules'
 
 const PER_PAGE = 10
 
-/** What an import did, from its summary (the keys depend on the kind). */
 function resultText(record: ImportRecord): string {
   const s = record.summary
   if (record.kind === 'USERS') {
@@ -36,7 +35,6 @@ function resultText(record: ImportRecord): string {
     : `${occurrences.toLocaleString('id-ID')} pertemuan${cancelled ? ` · ${cancelled} booking dibatalkan` : ''}`
 }
 
-/** "Riwayat Impor": every import, newest first; a schedule import can be rolled back once. */
 export function ImportHistory({
   kind,
   title,
@@ -47,7 +45,6 @@ export function ImportHistory({
   const [page, setPage] = useState(1)
   const [rolling, setRolling] = useState<ImportRecord | null>(null)
   const imports = useImports({ kind, page, per_page: PER_PAGE })
-  // A failed rollback (e.g. already rolled back) is shown by the default toast handler.
   const rollback = useRollbackImport({ onSuccess: () => setRolling(null) })
   const rows = imports.data?.data ?? []
 

@@ -1,5 +1,4 @@
-// Package seed loads development data. The accounts it creates share a public password,
-// so nothing here may run, or leave rows behind, in production.
+// Package seed loads development data.
 package seed
 
 import (
@@ -16,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// DevPassword is printed by `make seed` and is intentionally not a secret.
 const DevPassword = "classlab-dev-2026"
 
 const (
@@ -33,9 +31,6 @@ type account struct {
 	PicPhone   string
 }
 
-// One account per role, an organisation with its contact person, and five students. The first two
-// identifiers are the ones the previous seed used for the administrator and TU accounts, so a
-// database migrated from the old schema keeps matching them.
 var accounts = []account{
 	{"197501012000011001", "Dr. Budi Santoso (Admin)", "admin@classlab.test", dbgen.UserRoleADMIN, "", ""},
 	{"198203152008012002", "Siti Rahma (TU)", "tu@classlab.test", dbgen.UserRoleTU, "", ""},
@@ -59,10 +54,8 @@ func identifiers() []string {
 	return ids
 }
 
-// Result counts what one Run actually inserted; a repeat run reports zeros.
 type Result struct{ Accounts, Rooms, Schedules int }
 
-// Run is idempotent: existing org units, accounts, rooms and schedules are left untouched.
 func Run(ctx context.Context, pool *db.Pool, hasher *password.Hasher, clk clock.Clock) (res Result, err error) {
 	q := dbgen.New(pool)
 	now := clk.Now()
@@ -75,7 +68,6 @@ func Run(ctx context.Context, pool *db.Pool, hasher *password.Hasher, clk clock.
 		return res, fmt.Errorf("ensuring org unit: %w", err)
 	}
 
-	// One hash for every account: each login still verifies against its own stored copy.
 	hash, err := hasher.Hash(DevPassword)
 	if err != nil {
 		return res, fmt.Errorf("hashing seed password: %w", err)
@@ -92,7 +84,6 @@ func Run(ctx context.Context, pool *db.Pool, hasher *password.Hasher, clk clock.
 		res.Accounts += int(n)
 	}
 
-	// Schedules are attributed to the TU account, who manages them in real use.
 	owner, err := q.GetUserForLogin(ctx, tuIdentifier)
 	if err != nil {
 		return res, fmt.Errorf("looking up schedule owner: %w", err)
@@ -101,7 +92,6 @@ func Run(ctx context.Context, pool *db.Pool, hasher *password.Hasher, clk clock.
 	return res, err
 }
 
-// AssertNoDevAccounts fails when any active seed account exists. Production must deactivate or delete them.
 func AssertNoDevAccounts(ctx context.Context, pool *db.Pool) error {
 	n, err := dbgen.New(pool).CountActiveUsersByIdentifiers(ctx, identifiers())
 	if err != nil {
@@ -113,7 +103,6 @@ func AssertNoDevAccounts(ctx context.Context, pool *db.Pool) error {
 	return nil
 }
 
-// Accounts lists what Run creates, for the CLI summary.
 func Accounts() []string {
 	out := make([]string, len(accounts))
 	for i, a := range accounts {

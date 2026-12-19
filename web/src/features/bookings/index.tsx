@@ -53,7 +53,6 @@ export function Bookings() {
     per_page: PER_PAGE,
     status: search.status,
     room_id: search.room_id,
-    // A day filter selects bookings that overlap that WIB day.
     ...(search.date && {
       from: toApiDateTime(search.date, '00:00'),
       to: toApiDateTime(addDays(search.date, 1), '00:00'),
@@ -61,7 +60,6 @@ export function Bookings() {
   }
   const bookings = useBookings(query)
 
-  // Any filter change returns to page 1; opening a detail keeps the list where it is.
   const filter = (patch: Partial<typeof search>) =>
     navigate({ search: (prev) => ({ ...prev, ...patch, page: undefined }) })
   const openDetail = (id: string | undefined) =>

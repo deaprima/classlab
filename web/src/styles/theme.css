@@ -1,8 +1,4 @@
-/*
- * Design tokens from docs/DESIGN.md section 2 (Figma collections Color, Spacing, Radius).
- * Components bind to the semantic names below, never to raw hex. The shadcn variables
- * (--background, --primary, ...) are aliases of the same tokens so components/ui follow the theme.
- */
+/* Components bind to the semantic tokens below, never to raw hex. */
 :root {
   /* Color/bg */
   --bg-canvas: #ededec;
@@ -43,7 +39,7 @@
   --indicator-accent: #ea580c;
   --focus-ring: #ea580c;
 
-  /* Spacing (same values as Tailwind's 4 px scale: 2xs = 0.5, xs = 1, sm = 2, md = 3, lg = 4, xl = 5, 2xl = 6, 3xl = 8, 4xl = 10, 5xl = 12) */
+  /* Spacing */
   --space-0: 0;
   --space-2xs: 2px;
   --space-xs: 4px;
@@ -71,7 +67,7 @@
   --muted-foreground: var(--text-secondary);
   --accent: var(--bg-subtle);
   --accent-foreground: var(--text-primary);
-  /* DESIGN.md section 9: no red buttons. Red is only the error text/border colour. */
+  /* Design rule: no red buttons. Red is only the error text/border colour. */
   --destructive: var(--text-error);
   --border: var(--border-default);
   --input: var(--border-strong);

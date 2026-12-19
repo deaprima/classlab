@@ -10,23 +10,20 @@ import (
 	"classlab/api/internal/roomtypes"
 )
 
-// scheduleRow is one validated line of a schedule CSV (BR-23): a weekly class that runs from
-// SemesterStart to SemesterEnd, minus the skipped dates.
 type scheduleRow struct {
 	Line          int
 	RoomCode      string
 	Title         string
-	Weekday       time.Weekday // time.Monday ... time.Sunday
-	StartMinute   int          // minutes after midnight WIB
+	Weekday       time.Weekday
+	StartMinute   int // minutes after midnight WIB
 	EndMinute     int
 	SemesterStart time.Time // a date, midnight WIB
 	SemesterEnd   time.Time
-	SkipDates     map[string]bool // ISO dates
+	SkipDates     map[string]bool
 }
 
 const dateLayout = "2006-01-02"
 
-// parseScheduleRow reads one CSV line. It reports every problem it finds in the line, not just the first.
 func parseScheduleRow(r Row, maxWeeks int) (scheduleRow, []RowError) {
 	var problems []RowError
 	bad := func(col, msg string) { problems = append(problems, RowError{Line: r.Line, Column: col, Message: msg}) }
@@ -57,7 +54,6 @@ func parseScheduleRow(r Row, maxWeeks int) (scheduleRow, []RowError) {
 		bad("end_time", "end_time harus berformat HH:MM.")
 	}
 	if startOK && endOK {
-		// A lecture ends the day it starts, and 24:00 is a valid end but not a valid start.
 		if start >= end || start >= 24*60 {
 			bad("end_time", "end_time harus setelah start_time pada hari yang sama.")
 		}
@@ -92,8 +88,8 @@ func parseScheduleRow(r Row, maxWeeks int) (scheduleRow, []RowError) {
 	return row, problems
 }
 
-// parseDate reads YYYY-MM-DD as midnight WIB, refusing anything the time package would normalise (a 31st
-// of February must fail, not roll into March).
+// parseDate refuses what the time package would normalise: 31 February must fail, not roll into
+// March.
 func parseDate(v string) (time.Time, error) {
 	t, err := time.ParseInLocation(dateLayout, v, clock.WIB)
 	if err != nil {
@@ -105,8 +101,6 @@ func parseDate(v string) (time.Time, error) {
 	return t, nil
 }
 
-// meetingsInRange counts the weekday's occurrences between the semester's first and last day, before
-// skipped dates and before dropping the past. That count is what IMPORT_MAX_WEEKS limits per line.
 func (r scheduleRow) meetingsInRange() int {
 	n := 0
 	for day := r.firstDay(); !day.After(r.SemesterEnd); day = day.AddDate(0, 0, 7) {
@@ -115,7 +109,6 @@ func (r scheduleRow) meetingsInRange() int {
 	return n
 }
 
-// firstDay is the first date on or after SemesterStart that falls on the row's weekday.
 func (r scheduleRow) firstDay() time.Time {
 	day := r.SemesterStart
 	for day.Weekday() != r.Weekday {
@@ -124,16 +117,13 @@ func (r scheduleRow) firstDay() time.Time {
 	return day
 }
 
-// occurrence is one concrete class meeting.
 type occurrence struct {
 	Start time.Time // UTC instants
 	End   time.Time
 }
 
-// expand lists the meetings of a row: the chosen weekday of every week between the semester's first and
-// last day, without the skipped dates. Meetings that have already started are left out: an import
-// describes what is still to come, and the past is not rewritten (a re-import after a rollback would
-// otherwise collide with the meetings that stayed behind).
+// Meetings that already started are left out, so a re-import after a rollback does not collide with
+// them.
 func (r scheduleRow) expand(now time.Time) []occurrence {
 	var out []occurrence
 	for day := r.firstDay(); !day.After(r.SemesterEnd); day = day.AddDate(0, 0, 7) {

@@ -3,9 +3,7 @@ import { LandingFooter } from './footer'
 import { Hero, Nav } from './hero'
 import { Cta, Features, HowItWorks, Roles, Rules } from './sections'
 
-/** The page a visitor without a session sees at "/" (docs/DESIGN.md 3.3): a door sign, not a SaaS template. */
 export function Landing() {
-  // The nav links jump to sections; glide there unless the user asked for less motion.
   useEffect(() => {
     const root = document.documentElement
     root.classList.add('motion-safe:scroll-smooth')

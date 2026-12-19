@@ -54,7 +54,6 @@ func TestLoginSuccess(t *testing.T) {
 		t.Error("auth responses must be Cache-Control: no-store")
 	}
 
-	// Only the hash may be stored.
 	var stored string
 	if err := e.pool.QueryRow(t.Context(), "SELECT token_hash FROM refresh_tokens").Scan(&stored); err != nil {
 		t.Fatal(err)
@@ -133,12 +132,10 @@ func TestLoginRateLimit(t *testing.T) {
 		t.Error("429 must carry Retry-After")
 	}
 
-	// Locked out even with the right password: otherwise the limiter would not stop guessing.
 	if res := e.do("POST", "/api/v1/auth/login", good); res.Code != http.StatusTooManyRequests {
 		t.Errorf("correct password while limited: %d; want 429", res.Code)
 	}
 
-	// The budget is per (identifier, IP).
 	if res := e.do("POST", "/api/v1/auth/login", good, fromIP("203.0.113.7")); res.Code != http.StatusOK {
 		t.Errorf("same identifier from another IP: %d; want 200", res.Code)
 	}
@@ -162,6 +159,46 @@ func TestSuccessfulLoginResetsRateLimit(t *testing.T) {
 			}
 		}
 		e.login(mahasiswaA)
+	}
+}
+
+func TestLoginFailuresPerAddress(t *testing.T) {
+	e := newEnv(t, func(c *config.Config) { c.Business.LoginFailuresPerIP = 3 })
+	sprayer := fromIP("198.51.100.9")
+
+	for i, id := range []string{mahasiswaA, mahasiswaB, "tidak-ada"} {
+		res := e.do("POST", "/api/v1/auth/login", map[string]string{"identifier": id, "password": "wrong"}, sprayer)
+		if res.Code != http.StatusUnauthorized {
+			t.Fatalf("guess %d: %d; want 401", i+1, res.Code)
+		}
+	}
+	res := e.do("POST", "/api/v1/auth/login", map[string]string{"identifier": tuID, "password": "wrong"}, sprayer)
+	if res.Code != http.StatusTooManyRequests || res.errorCode() != "RATE_LIMITED" || res.Header().Get("Retry-After") == "" {
+		t.Fatalf("4th guess from the address: %d %s; want 429 RATE_LIMITED with Retry-After", res.Code, res.errorCode())
+	}
+	good := map[string]string{"identifier": mahasiswaA, "password": seed.DevPassword}
+	if res := e.do("POST", "/api/v1/auth/login", good, sprayer); res.Code != http.StatusTooManyRequests {
+		t.Errorf("right password from the limited address: %d; want 429", res.Code)
+	}
+	if res := e.do("POST", "/api/v1/auth/login", good, fromIP("203.0.113.7")); res.Code != http.StatusOK {
+		t.Errorf("same account from another address: %d; want 200", res.Code)
+	}
+
+	e.clock.Add(15*time.Minute + time.Second)
+	if res := e.do("POST", "/api/v1/auth/login", good, sprayer); res.Code != http.StatusOK {
+		t.Errorf("after the window: %d; want 200", res.Code)
+	}
+}
+
+func TestSuccessfulLoginsDoNotCountAgainstTheAddress(t *testing.T) {
+	e := newEnv(t, func(c *config.Config) { c.Business.LoginFailuresPerIP = 2 })
+	campus := fromIP("198.51.100.20")
+	for i := 0; i < 6; i++ {
+		id := []string{mahasiswaA, mahasiswaB, tuID}[i%3]
+		res := e.do("POST", "/api/v1/auth/login", map[string]string{"identifier": id, "password": seed.DevPassword}, campus)
+		if res.Code != http.StatusOK {
+			t.Fatalf("login %d from the shared address: %d; want 200", i+1, res.Code)
+		}
 	}
 }
 
@@ -238,7 +275,6 @@ func TestRefreshRotation(t *testing.T) {
 		t.Errorf("new access token rejected: %d", r.Code)
 	}
 
-	// The rotated token chains: it can be used once more.
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(next.Value)); r.Code != http.StatusOK {
 		t.Errorf("second rotation: %d", r.Code)
 	}
@@ -252,18 +288,16 @@ func TestRefreshReuseRevokesWholeFamily(t *testing.T) {
 	rotated := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh))
 	legit := rotated.cookie(auth.RefreshCookieName).Value
 
-	// An attacker replays the original, already-rotated token.
+	e.clock.Add(31 * time.Second)
 	replay := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh))
 	if replay.Code != http.StatusUnauthorized || replay.errorCode() != "UNAUTHENTICATED" {
 		t.Fatalf("replay: %d %s; want 401 UNAUTHENTICATED", replay.Code, replay.errorCode())
 	}
 
-	// The legitimate successor is now dead as well: the family was burned.
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(legit)); r.Code != http.StatusUnauthorized {
 		t.Errorf("successor after reuse detection: %d; want 401", r.Code)
 	}
 
-	// Other users' sessions are untouched.
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(other.refresh)); r.Code != http.StatusOK {
 		t.Errorf("unrelated family: %d; want 200", r.Code)
 	}
@@ -278,7 +312,7 @@ func TestRefreshReuseRevokesWholeFamily(t *testing.T) {
 	}
 }
 
-func TestRefreshConcurrentUseYieldsExactlyOneSuccess(t *testing.T) {
+func TestRefreshConcurrentUseLeavesOneLiveToken(t *testing.T) {
 	e := newEnv(t)
 	s := e.login(mahasiswaA)
 
@@ -295,15 +329,67 @@ func TestRefreshConcurrentUseYieldsExactlyOneSuccess(t *testing.T) {
 	wg.Wait()
 	close(codes)
 
-	ok := 0
 	for c := range codes {
-		if c == http.StatusOK {
-			ok++
+		if c != http.StatusOK {
+			t.Errorf("concurrent refresh inside the grace: %d; want 200", c)
 		}
 	}
-	if ok != 1 {
-		t.Errorf("%d concurrent refreshes succeeded; want exactly 1", ok)
+	if live := liveRefreshTokens(t, e, s.userID); live != 1 {
+		t.Errorf("%d live refresh tokens after concurrent refreshes; want exactly 1", live)
 	}
+}
+
+func TestRefreshReuseInsideGraceKeepsTheSession(t *testing.T) {
+	e := newEnv(t)
+	s := e.login(mahasiswaA)
+
+	lost := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh))
+	if lost.Code != http.StatusOK {
+		t.Fatalf("first refresh: %d", lost.Code)
+	}
+	e.clock.Add(10 * time.Second)
+	retry := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh))
+	if retry.Code != http.StatusOK {
+		t.Fatalf("retry with the old token inside the grace: %d %s; want 200", retry.Code, retry.errorCode())
+	}
+	current := retry.cookie(auth.RefreshCookieName).Value
+	if live := liveRefreshTokens(t, e, s.userID); live != 1 {
+		t.Errorf("%d live refresh tokens; want 1 (the lost successor is retired)", live)
+	}
+
+	e.clock.Add(time.Minute)
+	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh)); r.Code != http.StatusUnauthorized {
+		t.Errorf("old token after the grace: %d; want 401", r.Code)
+	}
+	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(current)); r.Code != http.StatusUnauthorized {
+		t.Errorf("current token after reuse detection: %d; want 401", r.Code)
+	}
+}
+
+func TestRefreshGraceDoesNotSurviveLogout(t *testing.T) {
+	e := newEnv(t)
+	s := e.login(mahasiswaA)
+	rotated := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh))
+	current := rotated.cookie(auth.RefreshCookieName).Value
+	access := rotated.json()["access_token"].(string)
+
+	if r := e.do("POST", "/api/v1/auth/logout", nil, bearer(access), refreshCookie(current)); r.Code != http.StatusOK {
+		t.Fatalf("logout: %d", r.Code)
+	}
+	e.clock.Add(5 * time.Second)
+	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh)); r.Code != http.StatusUnauthorized {
+		t.Errorf("rotated token after logout, inside the grace: %d; want 401", r.Code)
+	}
+}
+
+func liveRefreshTokens(t *testing.T, e *env, userID string) int {
+	t.Helper()
+	var n int
+	if err := e.pool.QueryRow(t.Context(),
+		"SELECT count(*) FROM refresh_tokens WHERE user_id = $1 AND revoked_at IS NULL", userID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func TestRefreshRejections(t *testing.T) {

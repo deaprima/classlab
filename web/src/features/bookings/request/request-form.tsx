@@ -60,15 +60,12 @@ type Problem =
   | { kind: 'other'; message: string }
 
 type RequestFormProps = {
-  /** The room picked on the schedule; the request is for this room. */
   room: Room
-  /** The slots picked on the schedule, one per date. Empty: one blank row. */
   initialOccurrences: readonly OccurrenceValues[]
   onCreated: (result: Booking | BookingGroupResult) => void
   onCancel: () => void
 }
 
-/** The content of the request popup (docs/DESIGN.md "Ajukan Ruang"): details, summary and actions. */
 export function RequestForm({
   room,
   initialOccurrences,
@@ -83,7 +80,6 @@ export function RequestForm({
   const role = user?.role ?? 'MAHASISWA'
   const policy = policies.data?.find((p) => p.type === room.type)
 
-  // The schema depends on the policy, which loads after the form exists: the resolver reads it lazily.
   const contextRef = useRef<RequestContext>({ role, room })
   useEffect(() => {
     contextRef.current = { role, room, policy }

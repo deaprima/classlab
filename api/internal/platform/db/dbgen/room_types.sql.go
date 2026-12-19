@@ -35,8 +35,7 @@ type GetRoomTypePolicyRow struct {
 	UpdatedAt      time.Time      `json:"updated_at"`
 }
 
-// The role arrays are cast to text[]: pgx cannot decode an array of a user-defined enum without the
-// type being registered on every connection, and a plain text[] needs no such setup.
+// Role arrays travel as text[]: pgx cannot decode an array of an unregistered enum.
 func (q *Queries) GetRoomTypePolicy(ctx context.Context, roomType RoomType) (GetRoomTypePolicyRow, error) {
 	row := q.db.QueryRow(ctx, getRoomTypePolicy, roomType)
 	var i GetRoomTypePolicyRow
@@ -137,8 +136,6 @@ type LockRoomTypePolicyRow struct {
 	UpdatedAt      time.Time      `json:"updated_at"`
 }
 
-// Taken before an administrator's change so the before-state in the audit log and the cross-field
-// checks (open < close, min <= max) see the row as it is, not as another change leaves it.
 func (q *Queries) LockRoomTypePolicy(ctx context.Context, roomType RoomType) (LockRoomTypePolicyRow, error) {
 	row := q.db.QueryRow(ctx, lockRoomTypePolicy, roomType)
 	var i LockRoomTypePolicyRow
@@ -206,7 +203,6 @@ type UpdateRoomTypePolicyRow struct {
 	UpdatedAt      time.Time      `json:"updated_at"`
 }
 
-// The role arrays travel as text[] and are cast in SQL (see the note on GetRoomTypePolicy).
 func (q *Queries) UpdateRoomTypePolicy(ctx context.Context, arg UpdateRoomTypePolicyParams) (UpdateRoomTypePolicyRow, error) {
 	row := q.db.QueryRow(ctx, updateRoomTypePolicy,
 		arg.ApproverRoles,

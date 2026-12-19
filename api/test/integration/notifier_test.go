@@ -16,8 +16,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The types a client can receive are listed in the OpenAPI document; a type added in code but not there
-// would make the contract test reject the first response that carries it.
 func TestNotificationTypesMatchTheContract(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
 	doc, err := openapi3.NewLoader().LoadFromFile(filepath.Join(filepath.Dir(file), "..", "..", "openapi.yaml"))
@@ -81,8 +79,6 @@ func TestInAppDeliversToOneUser(t *testing.T) {
 	}
 }
 
-// Who is told follows the policy of the room type (BR-10), read at the moment of sending; people who are
-// inactive, and the person excluded, get nothing.
 func TestInAppApproversFollowTheRoomTypePolicy(t *testing.T) {
 	e := newEnv(t)
 	n := notifications.NewNotifier(notifications.InApp{})
@@ -139,7 +135,6 @@ func TestInAppApproversFollowTheRoomTypePolicy(t *testing.T) {
 	}
 }
 
-// A notification written inside a transaction that rolls back never exists (agent.md section 7, #7).
 func TestInAppRollsBackWithItsTransaction(t *testing.T) {
 	e := newEnv(t)
 	n := notifications.NewNotifier(notifications.InApp{})

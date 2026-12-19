@@ -41,7 +41,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 })
 
 vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => mocks.wide }))
-// A table on a wide screen, cards on a narrow one (the test browser is narrow by default).
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => !mocks.wide }))
 
 vi.mock('@/components/layout/page', () => ({
@@ -159,7 +158,6 @@ describe('MyBookings (Pengajuan Saya)', () => {
     await expect
       .element(screen.getByRole('radio', { name: /Ditolak/ }))
       .toHaveTextContent('1')
-    // The earliest start (the approved one, in 2 days) comes first.
     await vi.waitFor(() => {
       const order = [
         ...screen.container.querySelectorAll('tbody tr td:first-child'),
@@ -229,7 +227,6 @@ describe('MyBookings (Pengajuan Saya)', () => {
     const screen = await renderPage()
     await userEvent.click(screen.getByRole('radio', { name: /Disetujui/ }))
     const { search } = mocks.navigate.mock.calls[0][0]
-    // Another tab clears the selection and goes back to page 1.
     expect(search({ booking: 'x', page: 3 })).toMatchObject({
       status: 'DISETUJUI',
       booking: undefined,
@@ -280,7 +277,6 @@ describe('MyBookings (Pengajuan Saya)', () => {
     await expect
       .element(screen.getByRole('button', { name: /^Batalkan LAB-RPL-02/ }))
       .toBeVisible()
-    // The detail is beside the list.
     await expect
       .element(screen.getByRole('button', { name: /^Lihat detail/ }))
       .not.toBeInTheDocument()

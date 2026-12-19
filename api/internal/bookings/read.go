@@ -20,15 +20,13 @@ type ListFilter struct {
 	RoomID   *uuid.UUID
 	RoomType *string
 	GroupID  *uuid.UUID
-	From     *time.Time // bookings still running after this instant
-	To       *time.Time // bookings starting before this instant
+	From     *time.Time
+	To       *time.Time
 	Mine     bool
 	Page     int
 	PerPage  int
 }
 
-// Get returns one booking. An approver also gets a summary of the requester: violation points and course
-// context, which is what they need to decide (BR-14, BR-24).
 func (s *Service) Get(ctx context.Context, actor httpx.Principal, id uuid.UUID) (Booking, error) {
 	if !canRead(actor) {
 		return Booking{}, httpx.ErrForbidden
@@ -78,7 +76,6 @@ func textPtr(t pgtype.Text) *string {
 	return &t.String
 }
 
-// Events returns a booking's trail. It is not paginated: a booking has a handful of events.
 func (s *Service) Events(ctx context.Context, actor httpx.Principal, id uuid.UUID) ([]Event, error) {
 	if !canRead(actor) {
 		return nil, httpx.ErrForbidden
@@ -109,8 +106,6 @@ func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter)
 		return nil, 0, httpx.ErrForbidden
 	}
 
-	// Requesters are pinned to their own bookings whatever they ask for. TU and KALAB see the room types
-	// they approve; ADMIN sees all (BR-10). Managers may narrow with ?mine=.
 	var requester pgtype.UUID
 	var roomTypes []string
 	switch {
@@ -121,7 +116,8 @@ func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter)
 		if err != nil {
 			return nil, 0, err
 		}
-		// types is non-nil even when empty: an empty array matches no room type, NULL would match all of them.
+		// Non-nil even when empty: an empty array matches no room type, NULL would match all of
+		// them.
 		roomTypes = types
 	}
 	var status dbgen.NullBookingStatus
@@ -146,7 +142,6 @@ func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter)
 	if f.To != nil {
 		to = pgtype.Timestamptz{Time: f.To.UTC(), Valid: true}
 	}
-	// The approvers' queue lists what expires soonest first (BR-22).
 	queue := isManager(actor) && f.Status != nil && *f.Status == string(dbgen.BookingStatusMENUNGGU)
 
 	rows, err := s.q.ListBookings(ctx, dbgen.ListBookingsParams{

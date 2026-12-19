@@ -12,7 +12,6 @@ const searchSchema = z.object({
     .optional()
     .catch(undefined),
   range: z.enum(RANGES).optional().catch(undefined),
-  /** The entry shown in the detail panel. */
   log: uuidParam,
 })
 

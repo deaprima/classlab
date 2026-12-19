@@ -3,7 +3,6 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { CameraCapture } from './camera-capture'
 
-/** A real MediaStream (a canvas feed) so <video> can play it; `stop` is spied to check cleanup. */
 function fakeStream() {
   const canvas = document.createElement('canvas')
   canvas.width = 1920
@@ -15,7 +14,6 @@ function fakeStream() {
   }
   paint()
   const stream = canvas.captureStream(15)
-  // captureStream only emits frames when the canvas changes.
   const timer = setInterval(paint, 50)
   const stops = stream.getTracks().map((track) => {
     const stop = vi.spyOn(track, 'stop')
@@ -88,7 +86,6 @@ describe('CameraCapture', () => {
     const { screen, onCapture } = await renderCamera()
     await userEvent.click(screen.getByRole('button', { name: 'Buka kamera' }))
     const shutter = screen.getByRole('button', { name: 'Jepret' })
-    // The shutter waits for the first frame on its own.
     await expect.element(shutter).toBeEnabled()
     await userEvent.click(shutter)
 
@@ -106,7 +103,6 @@ describe('CameraCapture', () => {
   })
 
   it('keeps the shutter disabled until the stream shows a frame', async () => {
-    // A stream without tracks opens but never delivers a picture.
     getUserMedia.mockResolvedValue(new MediaStream())
     const { screen } = await renderCamera()
     await userEvent.click(screen.getByRole('button', { name: 'Buka kamera' }))

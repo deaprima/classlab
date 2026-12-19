@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"net/url"
 	"os"
@@ -25,42 +27,45 @@ type Config struct {
 	Argon2Iterations   uint32
 	Argon2Parallelism  uint8
 	CORSAllowedOrigins []string
-	// TrustedProxies are the ranges whose X-Real-IP header is believed (the reverse proxy in front of the API).
-	TrustedProxies []netip.Prefix
-	UploadDir      string
-	SSEHeartbeat   time.Duration
-	DBLockTimeout  time.Duration
-	// DevClockStart, when set, makes the server's clock start at this instant and run on from there, so an
-	// end-to-end run can book and check in at a fixed time of day. Zero means the real clock.
-	DevClockStart time.Time
+	TrustedProxies     []netip.Prefix
+	UploadDir          string
+	SSEHeartbeat       time.Duration
+	DBLockTimeout      time.Duration
+	DevClockStart      time.Time
 
-	// Business holds the BR-11 to BR-28 settings. The older booking and upload settings above stay until
-	// the phase that replaces the code reading them (bookings: Phase 3, uploads: Phase 3).
 	Business Business
 }
 
-// Load loads configuration from environment variables with optional .env file support.
 func Load() (*Config, error) {
-	// Best-effort load from .env in current or parent directory
 	_ = godotenv.Load(".env")
 	_ = godotenv.Load("../.env")
+	return load(os.Getenv)
+}
+
+// load stops on a malformed value instead of using the default: a typo in COOKIE_SECURE must not
+// silently change how sessions work.
+func load(get func(string) string) (*Config, error) {
+	r := envReader{get: get}
+	argonMemory := r.integer("ARGON2_MEMORY_KIB", 19*1024)
+	argonIterations := r.integer("ARGON2_ITERATIONS", 2)
+	argonParallelism := r.integer("ARGON2_PARALLELISM", 1)
 
 	cfg := &Config{
-		AppEnv:             getEnv("APP_ENV", "development"),
-		Port:               getEnv("PORT", "8080"),
-		LogLevel:           getEnv("LOG_LEVEL", "info"),
-		DatabaseURL:        getEnv("DATABASE_URL", ""),
-		JWTSecret:          getEnv("JWT_SECRET", ""),
-		JWTAccessExpiry:    getDurationEnv("JWT_ACCESS_EXPIRY", 15*time.Minute),
-		RefreshTokenExpiry: getDurationEnv("REFRESH_TOKEN_EXPIRY", 7*24*time.Hour),
-		CookieSecure:       getBoolEnv("COOKIE_SECURE", false),
-		Argon2MemoryKiB:    uint32(getIntEnv("ARGON2_MEMORY_KIB", 19*1024)),
-		Argon2Iterations:   uint32(getIntEnv("ARGON2_ITERATIONS", 2)),
-		Argon2Parallelism:  uint8(getIntEnv("ARGON2_PARALLELISM", 1)),
-		CORSAllowedOrigins: getStringSliceEnv("CORS_ALLOWED_ORIGINS", []string{"http://localhost:5173"}),
-		UploadDir:          getEnv("UPLOAD_DIR", "./uploads"),
-		SSEHeartbeat:       getDurationEnv("SSE_HEARTBEAT", 25*time.Second),
-		DBLockTimeout:      getDurationEnv("DB_LOCK_TIMEOUT", 5*time.Second),
+		AppEnv:             r.str("APP_ENV", "development"),
+		Port:               r.str("PORT", "8080"),
+		LogLevel:           r.str("LOG_LEVEL", "info"),
+		DatabaseURL:        r.str("DATABASE_URL", ""),
+		JWTSecret:          r.str("JWT_SECRET", ""),
+		JWTAccessExpiry:    r.goDuration("JWT_ACCESS_EXPIRY", 15*time.Minute),
+		RefreshTokenExpiry: r.goDuration("REFRESH_TOKEN_EXPIRY", 7*24*time.Hour),
+		CookieSecure:       r.boolean("COOKIE_SECURE", false),
+		CORSAllowedOrigins: getStringSliceEnv(get, "CORS_ALLOWED_ORIGINS", []string{"http://localhost:5173"}),
+		UploadDir:          r.str("UPLOAD_DIR", "./uploads"),
+		SSEHeartbeat:       r.goDuration("SSE_HEARTBEAT", 25*time.Second),
+		DBLockTimeout:      r.goDuration("DB_LOCK_TIMEOUT", 5*time.Second),
+	}
+	if len(r.errs) > 0 {
+		return nil, fmt.Errorf("invalid settings: %w", errors.Join(r.errs...))
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -72,11 +77,18 @@ func Load() (*Config, error) {
 	if len(cfg.JWTSecret) < 32 {
 		return nil, fmt.Errorf("JWT_SECRET must be at least 32 characters long")
 	}
+	if cfg.JWTAccessExpiry <= 0 || cfg.RefreshTokenExpiry <= 0 {
+		return nil, fmt.Errorf("JWT_ACCESS_EXPIRY and REFRESH_TOKEN_EXPIRY must be positive")
+	}
 
-	if cfg.Argon2MemoryKiB < 8 || cfg.Argon2Iterations < 1 || cfg.Argon2Parallelism < 1 {
+	if argonMemory < 8 || int64(argonMemory) > math.MaxUint32 || argonIterations < 1 || int64(argonIterations) > math.MaxUint32 ||
+		argonParallelism < 1 || argonParallelism > math.MaxUint8 {
 		return nil, fmt.Errorf("ARGON2_* parameters are out of range")
 	}
-	// The refresh cookie carries the session; without Secure it would travel over plain HTTP.
+	cfg.Argon2MemoryKiB = uint32(argonMemory)
+	cfg.Argon2Iterations = uint32(argonIterations)
+	cfg.Argon2Parallelism = uint8(argonParallelism)
+
 	if cfg.AppEnv == "production" && !cfg.CookieSecure {
 		return nil, fmt.Errorf("COOKIE_SECURE must be true when APP_ENV=production")
 	}
@@ -93,15 +105,15 @@ func Load() (*Config, error) {
 	if err := validateCORSOrigins(cfg.CORSAllowedOrigins); err != nil {
 		return nil, err
 	}
-	proxies, err := parseTrustedProxies(getStringSliceEnv("TRUSTED_PROXIES", nil))
+	proxies, err := parseTrustedProxies(getStringSliceEnv(get, "TRUSTED_PROXIES", nil))
 	if err != nil {
 		return nil, err
 	}
 	cfg.TrustedProxies = proxies
-	if cfg.DevClockStart, err = parseDevClockStart(os.Getenv("DEV_CLOCK_START"), cfg.AppEnv); err != nil {
+	if cfg.DevClockStart, err = parseDevClockStart(get("DEV_CLOCK_START"), cfg.AppEnv); err != nil {
 		return nil, err
 	}
-	business, err := loadBusiness(os.Getenv)
+	business, err := loadBusiness(get)
 	if err != nil {
 		return nil, fmt.Errorf("invalid business settings: %w", err)
 	}
@@ -110,61 +122,46 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-func getEnv(key, defaultVal string) string {
-	if val := os.Getenv(key); val != "" {
-		return val
+func (r *envReader) str(key, def string) string {
+	if v := r.get(key); v != "" {
+		return v
 	}
-	return defaultVal
+	return def
 }
 
-func getBoolEnv(key string, defaultVal bool) bool {
-	if val := os.Getenv(key); val != "" {
-		parsed, err := strconv.ParseBool(val)
-		if err == nil {
-			return parsed
-		}
+func (r *envReader) boolean(key string, def bool) bool {
+	v := r.get(key)
+	if v == "" {
+		return def
 	}
-	return defaultVal
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("%s: %q is not true or false", key, v))
+		return def
+	}
+	return b
 }
 
-func getIntEnv(key string, defaultVal int) int {
-	if val := os.Getenv(key); val != "" {
-		parsed, err := strconv.Atoi(val)
-		if err == nil {
-			return parsed
+func (r *envReader) goDuration(key string, def time.Duration) time.Duration {
+	v := r.get(key)
+	if v == "" {
+		return def
+	}
+	if days, ok := strings.CutSuffix(v, "d"); ok {
+		if n, err := strconv.Atoi(days); err == nil {
+			return time.Duration(n) * 24 * time.Hour
 		}
 	}
-	return defaultVal
-}
-
-func getInt64Env(key string, defaultVal int64) int64 {
-	if val := os.Getenv(key); val != "" {
-		parsed, err := strconv.ParseInt(val, 10, 64)
-		if err == nil {
-			return parsed
-		}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("%s: %q is not a duration such as 15m, 25s or 7d", key, v))
+		return def
 	}
-	return defaultVal
+	return d
 }
 
-func getDurationEnv(key string, defaultVal time.Duration) time.Duration {
-	if val := os.Getenv(key); val != "" {
-		// time.ParseDuration has no day unit, but .env.example documents "7d".
-		if days, ok := strings.CutSuffix(val, "d"); ok {
-			if n, err := strconv.Atoi(days); err == nil {
-				return time.Duration(n) * 24 * time.Hour
-			}
-		}
-		parsed, err := time.ParseDuration(val)
-		if err == nil {
-			return parsed
-		}
-	}
-	return defaultVal
-}
-
-func getStringSliceEnv(key string, defaultVal []string) []string {
-	if val := os.Getenv(key); val != "" {
+func getStringSliceEnv(get func(string) string, key string, defaultVal []string) []string {
+	if val := get(key); val != "" {
 		parts := strings.Split(val, ",")
 		var cleaned []string
 		for _, p := range parts {
@@ -180,7 +177,6 @@ func getStringSliceEnv(key string, defaultVal []string) []string {
 	return defaultVal
 }
 
-// parseTrustedProxies reads CIDR ranges; a bare address counts as a single-host range.
 func parseTrustedProxies(entries []string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
 	for _, e := range entries {
@@ -197,10 +193,8 @@ func parseTrustedProxies(entries []string) ([]netip.Prefix, error) {
 	return out, nil
 }
 
-// parseDevClockStart reads DEV_CLOCK_START (RFC 3339, e.g. 2026-10-26T08:50:00+07:00). Every deadline in the
-// system (check-in windows, expiry, violations, token lifetimes) follows the server clock, so a moved clock in
-// production would hand out and take away bookings at the wrong time: the server refuses to start there.
-// A start more than REFRESH_TOKEN_EXPIRY in the past makes browsers drop the session cookie at once.
+// parseDevClockStart refuses production, where a moved clock would expire bookings and tokens at
+// the wrong time.
 func parseDevClockStart(val, appEnv string) (time.Time, error) {
 	if val == "" {
 		return time.Time{}, nil
@@ -215,9 +209,7 @@ func parseDevClockStart(val, appEnv string) (time.Time, error) {
 	return t, nil
 }
 
-// validateCORSOrigins refuses a wildcard: the API always answers with credentials allowed, and a
-// browser rejects "*" there, while a server that reflects the caller's origin instead would let any
-// site read authenticated responses. Each entry must be a bare origin (scheme and host, no path).
+// validateCORSOrigins refuses a wildcard, because every response allows credentials.
 func validateCORSOrigins(origins []string) error {
 	for _, o := range origins {
 		if o == "*" {

@@ -25,7 +25,6 @@ export function useRoom(id: string) {
   })
 }
 
-/** Academic schedule plus approved bookings in [from, to). Pending bookings are not included. */
 export function useRoomSchedule(id: string, from: string, to: string) {
   return useQuery({
     queryKey: queryKeys.rooms.schedule(id, from, to),
@@ -39,7 +38,6 @@ export function useRoomSchedule(id: string, from: string, to: string) {
   })
 }
 
-/** The check-in QR of a room (managers only). The token is secret, so it is never cached for long. */
 export function useRoomQr(id: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.rooms.qr(id),

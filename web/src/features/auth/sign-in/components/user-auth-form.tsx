@@ -52,7 +52,6 @@ export function UserAuthForm({
     onSuccess: (data) => {
       useAuthStore.getState().auth.setSession(data.access_token, data.user)
       const target = safeRedirectPath(redirectTo)
-      // A temporary password must be replaced before anything else; the change page returns to `target`.
       router.history.replace(
         data.user.must_change_password
           ? `${CHANGE_PASSWORD_PATH}?redirect=${encodeURIComponent(target)}`
@@ -65,7 +64,6 @@ export function UserAuthForm({
         identifier: 'identifier',
         password: 'password',
       })
-      // Wrong credentials (401) and rate limiting (429) carry no field; show the server's message.
       if (unmatched.length > 0 || unmatched.length === details.length) {
         form.setError('root', { message: getErrorMessage(error) })
       }

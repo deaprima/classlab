@@ -24,22 +24,18 @@ import { useCheckIn } from './api'
 import { CONDITION_LABELS, classifyCheckInError } from './rules'
 
 type CheckInProps = {
-  /** `room` and `t` from the QR link; either may be missing from a hand-typed URL. */
   room?: string
   token?: string
 }
 
-/**
- * Landing page of the QR on the door (`/check-in?room=&t=`). Opening it is the intent to check in,
- * so the request goes out once on arrival; the server decides who may and when (BR-11).
- */
 export function CheckIn({ room, token }: CheckInProps) {
   const checkIn = useCheckIn()
   const sent = useRef(false)
   const { mutate } = checkIn
 
   useEffect(() => {
-    // StrictMode runs effects twice in dev; a second request would meet an already running booking.
+    // StrictMode runs effects twice in dev; a second request would meet an
+    // already running booking.
     if (sent.current || !room || !token) return
     sent.current = true
     mutate({ room_code: room, qr_token: token })
@@ -223,7 +219,7 @@ function PreviousCheckoutView({
       ) : (
         !photo.isLoading && (
           <p className='type-body-sm text-fg-secondary'>
-            Foto tidak tersedia (sudah dihapus sesuai masa simpan).
+            Foto tidak dapat ditampilkan.
           </p>
         )
       )}

@@ -19,12 +19,10 @@ import { useCancelBooking, type CancelScope } from '@/features/bookings/api'
 import { isLateCancel } from './rules'
 
 type CancelDialogProps = {
-  /** The booking to cancel; null keeps the dialog closed. */
   booking: Booking | null
   onOpenChange: (open: boolean) => void
 }
 
-/** "Batalkan pengajuan?" (Figma): this date only, or the whole multi-date request (BR-27). */
 export function CancelDialog({ booking, onOpenChange }: CancelDialogProps) {
   return (
     <Dialog open={!!booking} onOpenChange={onOpenChange}>
@@ -51,7 +49,6 @@ function CancelForm({
   const [scope, setScope] = useState<CancelScope>('OCCURRENCE')
   const cancel = useCancelBooking()
   const inGroup = !!booking.group_id && booking.occurrence_count > 1
-  // The point is charged for the date being cancelled; a whole group may include later dates too.
   const late = isLateCancel(booking, new Date())
 
   return (

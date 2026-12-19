@@ -5,11 +5,8 @@ import { type Outcome } from './policy'
 
 type RequestFooterProps = {
   outcome: Outcome
-  /** What occupies the slots, from the live check or the server's 409. */
   conflicts: ConflictItem[]
-  /** Message of a failed submit that has no list of clashes (rules). */
   problem?: string
-  /** Batal and Kirim Pengajuan. */
   actions: React.ReactNode
 }
 
@@ -21,10 +18,6 @@ const TONE: Record<Outcome['kind'], string> = {
   blocked: 'text-fg-error',
 }
 
-/**
- * The foot of the request popup (docs/DESIGN.md "Ajukan Ruang"): what the answer is likely to be,
- * and the actions. It stays in view while the form above scrolls.
- */
 export function RequestFooter({
   outcome,
   conflicts,

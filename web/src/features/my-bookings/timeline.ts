@@ -7,7 +7,6 @@ type TimelineStep = {
   key: string
   title: string
   description?: string
-  /** Right-aligned note, usually a time. */
   meta?: string
   state: StepState
   tone?: 'error'
@@ -24,7 +23,6 @@ const FIELD_LABELS: Record<string, string> = {
   letter_number: 'nomor surat',
 }
 
-/** "waktu, peserta" for the fields an EDITED event changed, each name once. */
 function changedFields(event: BookingEvent): string {
   const names = Object.keys(event.changes ?? {}).map(
     (key) => FIELD_LABELS[key] ?? key
@@ -32,11 +30,6 @@ function changedFields(event: BookingEvent): string {
   return [...new Set(names)].join(', ')
 }
 
-/**
- * The steps of a booking as the owner sees them (Figma "Detail Pengajuan"): sent, edits, review,
- * then check-in and use. What is still ahead is shown greyed out. Built from the booking's own
- * fields and its append-only events (BR-06).
- */
 export function buildTimeline(
   booking: Booking,
   events: readonly BookingEvent[],

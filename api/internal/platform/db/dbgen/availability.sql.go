@@ -159,8 +159,7 @@ type ListSchedulesOverlappingRow struct {
 	EndAt   time.Time `json:"end_at"`
 }
 
-// Half-open ranges [start, end): two ranges overlap iff each starts before the other ends,
-// so 08:00-10:00 and 10:00-12:00 do not collide (BR-02).
+// Half-open ranges: back-to-back bookings do not collide (BR-02).
 func (q *Queries) ListSchedulesOverlapping(ctx context.Context, arg ListSchedulesOverlappingParams) ([]ListSchedulesOverlappingRow, error) {
 	rows, err := q.db.Query(ctx, listSchedulesOverlapping, arg.RoomIds, arg.RangeEnd, arg.RangeStart)
 	if err != nil {

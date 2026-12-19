@@ -18,14 +18,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// QR is what a manager prints and sticks on the door (BR-11).
 type QR struct {
 	URL       string    `json:"url"`
 	QRToken   string    `json:"qr_token"`
 	RotatedAt time.Time `json:"rotated_at"`
 }
 
-// qrTokenBytes gives 256 bits, written as 64 hex characters like the tokens the migration created.
 const qrTokenBytes = 32
 
 func newQRToken() (string, error) {
@@ -36,13 +34,11 @@ func newQRToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// checkinURL is the address the QR encodes: <frontend>/check-in?room=<code>&t=<token>.
 func (s *Service) checkinURL(code, token string) string {
 	q := url.Values{"room": {code}, "t": {token}}
 	return s.publicBaseURL + "/check-in?" + q.Encode()
 }
 
-// QR returns the printable QR of a room. Only those who manage the room's type may see the token.
 func (s *Service) QR(ctx context.Context, actor httpx.Principal, id uuid.UUID) (QR, error) {
 	row, err := s.q.GetRoomQR(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -57,8 +53,6 @@ func (s *Service) QR(ctx context.Context, actor httpx.Principal, id uuid.UUID) (
 	return QR{URL: s.checkinURL(row.Code, row.QrToken), QRToken: row.QrToken, RotatedAt: clock.ToWIB(row.QrRotatedAt)}, nil
 }
 
-// RotateQR replaces the token; the old one stops working at once because check-in compares against the
-// stored value. The audit entry records that it happened, never a token (BR-25).
 func (s *Service) RotateQR(ctx context.Context, actor httpx.Principal, id uuid.UUID) (QR, error) {
 	token, err := newQRToken()
 	if err != nil {
@@ -70,7 +64,8 @@ func (s *Service) RotateQR(ctx context.Context, actor httpx.Principal, id uuid.U
 		q := s.q.WithTx(tx)
 		now := s.clock.Now()
 
-		// Same lock as check-in reads under, so a rotation cannot slip between a token check and its commit.
+		// Check-in reads under the same lock, so a rotation cannot slip between a token check and
+		// its commit.
 		locked, err := q.LockRoomQR(ctx, id)
 		if err != nil {
 			return err

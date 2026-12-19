@@ -49,7 +49,6 @@ export function useBookingEvents(id: string | undefined) {
   })
 }
 
-/** Every status change moves slots and lists: availability, timelines and all booking queries. */
 function invalidateAfterStatusChange(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: queryKeys.bookings.all })
   queryClient.invalidateQueries({ queryKey: queryKeys.availability.all })
@@ -78,10 +77,6 @@ export function useCreateBooking(options: {
   })
 }
 
-/**
- * Status changes report failure as a toast. A 409 conflict on approval also lists what now occupies
- * the slot, since that is the one case the approver cannot see coming from the queue.
- */
 function toastDecisionError(error: unknown) {
   const apiError = getApiError(error)
   if (apiError?.code === 'BOOKING_CONFLICT' && apiError.details.length > 0) {
@@ -137,7 +132,6 @@ export function useCancelBooking() {
     }: {
       id: string
       reason?: string
-      /** A multi-date request: just this date (default) or every date still cancellable (BR-27). */
       scope?: CancelScope
     }) =>
       (
@@ -154,7 +148,6 @@ export function useCancelBooking() {
   })
 }
 
-/** The owner changes a waiting or approved booking (BR-26); only the fields sent are changed. */
 export function useEditBooking(options: {
   onSuccess?: (booking: Booking) => void
   onError?: (error: unknown) => void
@@ -176,12 +169,8 @@ export function useEditBooking(options: {
   })
 }
 
-/**
- * One Idempotency-Key per distinct request body: resubmitting the same booking (double click, retry
- * after a timeout) reuses the key so the server returns the original booking instead of a second
- * one or a false 409; editing the form gets a new key, since the API rejects a reused key with a
- * different body (decisions.md, Phase 3).
- */
+// One key per distinct body: a retry returns the original booking, while an
+// edited form needs a new key.
 export function useIdempotencyKey() {
   const last = useRef<{ payload: string; key: string } | null>(null)
   return (body: unknown): string => {

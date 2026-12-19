@@ -16,7 +16,6 @@ const PER_PAGE = 20
 
 type Tab = 'all' | 'unread'
 
-/** Notifikasi (Figma): the full list, all or only unread, newest first. */
 export function Notifications() {
   const search = route.useSearch()
   const navigate = route.useNavigate()

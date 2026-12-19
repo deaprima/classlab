@@ -1,11 +1,9 @@
 import { z } from 'zod'
 import { minutesOfDay } from '@/lib/datetime'
 
-// The API's rules for a room type policy (api: PATCH /room-types/{type}); the server re-checks them.
 export const APPROVER_ROLES = ['TU', 'KALAB', 'ADMIN'] as const
 export const REQUESTER_ROLES = ['MAHASISWA', 'ORGANISASI'] as const
 
-// Half-hour steps; the closing time may be midnight (24:00).
 const OPEN_TIME = /^([01][0-9]|2[0-3]):(00|30)$/
 const CLOSE_TIME = /^(([01][0-9]|2[0-3]):(00|30)|24:00)$/
 
@@ -15,7 +13,6 @@ export const HOURS = Array.from({ length: 48 }, (_, i) => {
 })
 export const CLOSE_HOURS = [...HOURS.slice(1), '24:00']
 
-/** 30 minutes to 12 hours in half-hour steps, the durations a booking may have. */
 export const DURATIONS = Array.from({ length: 24 }, (_, i) => (i + 1) * 30)
 
 export const policyFormSchema = z
@@ -67,7 +64,6 @@ export const policyFormSchema = z
 
 export type PolicyFormValues = z.input<typeof policyFormSchema>
 
-/** API field -> form field for 422 details. */
 export const POLICY_FIELDS = {
   approver_roles: 'approver_roles',
   requester_roles: 'requester_roles',

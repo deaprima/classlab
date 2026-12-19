@@ -22,7 +22,6 @@ export function BookingActions({
 }) {
   const user = useAuthStore((s) => s.auth.user)
   const [dialog, setDialog] = useState<Dialog>(null)
-  // Fixed at mount. A booking that ends while the page is open is still refused by the server.
   const [now] = useState(() => Date.now())
   const actions = availableActions(booking, user, now)
   const approve = useApproveBooking()

@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-// Mirrors the server default (MIN_PASSWORD_LENGTH); the server stays the authority and answers
-// 422 on `new_password` when its configured minimum is higher.
 export const MIN_PASSWORD_LENGTH = 10
 const MAX_PASSWORD_LENGTH = 128
 

@@ -12,7 +12,6 @@ import (
 	"classlab/api/internal/config"
 )
 
-// pdfBytes is the smallest thing that starts like a PDF; letters in PDF form are stored as sent.
 func pdfBytes() []byte { return []byte("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") }
 
 func p3PNG() []byte {
@@ -23,7 +22,6 @@ func p3PNG() []byte {
 	return buf.Bytes()
 }
 
-// p3JPEGWithEXIF is a real JPEG with an APP1 "Exif" segment (carrying a recognisable marker) after SOI.
 func p3JPEGWithEXIF() []byte {
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, image.NewGray(image.Rect(0, 0, 16, 16)), nil); err != nil {
@@ -38,7 +36,6 @@ func p3JPEGWithEXIF() []byte {
 	return append(out, raw[2:]...)
 }
 
-// uploadLetter posts a file to /attachments with the given kind; a nil file leaves the part out.
 func (e *env) uploadLetter(token, kind string, file []byte) response {
 	e.t.Helper()
 	fields := map[string]string{}
@@ -48,7 +45,6 @@ func (e *env) uploadLetter(token, kind string, file []byte) response {
 	return e.multipartPost("/api/v1/attachments", token, fields, file)
 }
 
-// letterFor uploads a PDF letter as the given token's owner and returns its id.
 func (e *env) letterFor(token string) string {
 	e.t.Helper()
 	res := e.uploadLetter(token, "LETTER", pdfBytes())
@@ -181,8 +177,6 @@ func TestListLettersReturnsOnlyTheCallersOwn(t *testing.T) {
 	}
 }
 
-// TestAttachmentAccessMatrix walks who may open a letter: the uploader and ADMIN always; TU and KALAB only
-// when it is attached to a booking of a room type they approve; nobody else, and not an unattached file.
 func TestAttachmentAccessMatrix(t *testing.T) {
 	e := newEnv(t)
 	owner := e.login(mahasiswaA).accessToken

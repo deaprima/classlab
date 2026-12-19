@@ -24,9 +24,7 @@ export type ImportResult = ImportUsersResult | ScheduleApplyResult
 type ImportRequest = {
   kind: ImportKind
   file: File
-  /** Users only, e.g. "2026-GANJIL". */
   semester?: string
-  /** From the preview; required to apply. */
   planHash?: string
 }
 
@@ -43,7 +41,6 @@ function body({ kind, file, semester, planHash }: ImportRequest) {
   return form
 }
 
-/** Step 1 to 2: the file is only checked; nothing is stored (`dry_run`). */
 export function usePreviewImport() {
   return useMutation({
     mutationFn: async (input: ImportRequest) =>
@@ -55,7 +52,6 @@ export function usePreviewImport() {
   })
 }
 
-// An import changes the schedules and bookings, or the accounts, and adds to the history.
 function invalidateAfterImport(queryClient: QueryClient, kind: ImportKind) {
   queryClient.invalidateQueries({ queryKey: queryKeys.imports.all })
   if (kind === 'USERS') {
@@ -67,7 +63,6 @@ function invalidateAfterImport(queryClient: QueryClient, kind: ImportKind) {
   queryClient.invalidateQueries({ queryKey: queryKeys.bookings.all })
 }
 
-/** Step 2 to 3: applies the previewed plan in one transaction. */
 export function useApplyImport() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -90,7 +85,6 @@ export function useImports(query: {
   })
 }
 
-/** Removes the not-yet-started meetings of a schedule import; cancelled bookings stay cancelled. */
 export function useRollbackImport(options: { onSuccess?: () => void } = {}) {
   const queryClient = useQueryClient()
   return useMutation({

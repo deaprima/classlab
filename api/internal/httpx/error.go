@@ -7,10 +7,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// PGLockNotAvailable is the SQLSTATE raised when lock_timeout expires.
 const PGLockNotAvailable = "55P03"
 
-// Standard Domain Errors
 var (
 	ErrBadRequest            = errors.New("bad request")
 	ErrUnauthenticated       = errors.New("unauthenticated")
@@ -26,17 +24,15 @@ var (
 )
 
 type ErrorDetail struct {
-	Field   string `json:"field,omitempty"`
-	Message string `json:"message"`
-	Kind    string `json:"kind,omitempty"`
-	Status  string `json:"status,omitempty"`
-	StartAt string `json:"start_at,omitempty"`
-	EndAt   string `json:"end_at,omitempty"`
-	// Line and Column locate a problem in an uploaded CSV file (BR-23, BR-24); line 1 is the header.
-	Line   int    `json:"line,omitempty"`
-	Column string `json:"column,omitempty"`
-	// OccurrenceNo says which date of a multi-date request a problem belongs to, counting from 1 (BR-27).
-	OccurrenceNo int `json:"occurrence_no,omitempty"`
+	Field        string `json:"field,omitempty"`
+	Message      string `json:"message"`
+	Kind         string `json:"kind,omitempty"`
+	Status       string `json:"status,omitempty"`
+	StartAt      string `json:"start_at,omitempty"`
+	EndAt        string `json:"end_at,omitempty"`
+	Line         int    `json:"line,omitempty"`
+	Column       string `json:"column,omitempty"`
+	OccurrenceNo int    `json:"occurrence_no,omitempty"`
 }
 
 type ErrorBody struct {
@@ -50,7 +46,6 @@ type ErrorEnvelope struct {
 	Error ErrorBody `json:"error"`
 }
 
-// CustomDomainError allows services to attach specific code, message, and details.
 type CustomDomainError struct {
 	Code       string
 	Message    string
@@ -80,7 +75,6 @@ func NewCustomError(statusCode int, code, message string, details []ErrorDetail,
 	}
 }
 
-// MapError translates domain errors into HTTP status and ErrorBody.
 func MapError(err error, requestID string) (int, ErrorEnvelope) {
 	if details := []ErrorDetail{}; err != nil {
 		var customErr *CustomDomainError
@@ -99,7 +93,6 @@ func MapError(err error, requestID string) (int, ErrorEnvelope) {
 			}
 		}
 
-		// A statement gave up waiting for a row lock (see db.New): the system is busy, not broken.
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == PGLockNotAvailable {
 			return http.StatusServiceUnavailable, ErrorEnvelope{
@@ -206,7 +199,7 @@ func MapError(err error, requestID string) (int, ErrorEnvelope) {
 		}
 	}
 
-	// Default fallback to 500 without leaking internal/SQL details
+	// Never leak internal or SQL details.
 	return http.StatusInternalServerError, ErrorEnvelope{
 		Error: ErrorBody{
 			Code:      "INTERNAL_SERVER_ERROR",
@@ -217,17 +210,12 @@ func MapError(err error, requestID string) (int, ErrorEnvelope) {
 	}
 }
 
-// ErrPasswordChangeRequired is returned for every route except the three a user with a temporary password
-// may use to change it (BR-24).
 var ErrPasswordChangeRequired = NewCustomError(http.StatusForbidden, "PASSWORD_CHANGE_REQUIRED",
 	"Anda harus mengganti password sementara sebelum melanjutkan.", nil, ErrForbidden)
 
-// ErrRoomTypeNotAllowed is returned when the requester's role is not among the room type's
-// requester_roles (BR-17, BR-20).
 var ErrRoomTypeNotAllowed = NewCustomError(http.StatusForbidden, "ROOM_TYPE_NOT_ALLOWED",
 	"Peran Anda tidak dapat mengajukan booking untuk tipe ruang ini.", nil, ErrForbidden)
 
-// ValidationError builds a 422 VALIDATION_ERROR carrying per-field details.
 func ValidationError(details ...ErrorDetail) *CustomDomainError {
 	return NewCustomError(http.StatusUnprocessableEntity, "VALIDATION_ERROR",
 		"Data masukan tidak memenuhi validasi.", details, ErrValidation)

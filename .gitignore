@@ -40,7 +40,9 @@ Thumbs.db
 /tmp/
 /scratch/
 
-# Dokumen kerja lokal (brief, agent, DESIGN, tasks, decisions, commands); tidak di-push
-/docs/
+# Dokumen kerja lokal (brief, agent, DESIGN, tasks, decisions, commands); tidak di-push.
+# Kecuali aturan bisnis, yang dirujuk kode dan .env.example.
+/docs/*
+!/docs/business-rules.md
 /agent.md
 /brief.md

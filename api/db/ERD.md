@@ -147,6 +147,7 @@ erDiagram
         uuid user_id FK
         uuid family_id
         text token_hash
+        timestamptz rotated_at
         timestamptz revoked_at
     }
     audit_logs {

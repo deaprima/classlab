@@ -27,7 +27,6 @@ func TestMain(m *testing.M) {
 	os.Exit(testdb.Run(m))
 }
 
-// Seed account identifiers (see internal/seed). All share seed.DevPassword.
 const (
 	adminID    = "197501012000011001"
 	tuID       = "198203152008012002"
@@ -49,7 +48,6 @@ type env struct {
 	logs   *syncBuffer // everything the server logged, for tests that check what must not be logged
 }
 
-// syncBuffer is a bytes.Buffer safe for the server goroutines that log into it.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -87,15 +85,12 @@ func newEnv(t *testing.T, mutate ...func(*config.Config)) *env {
 		UploadDir:    t.TempDir(),
 		SSEHeartbeat: 25 * time.Second,
 	}
-	// High on purpose: most tests make many bookings for one account. Quota tests set the real values.
 	cfg.Business.MaxActiveBookings = 100
 	cfg.Business.MaxActiveBookingsOrg = 100
-	// Same reason: the mock clock stands still, so a test that uploads many photos would use up the per-minute
-	// budget. The upload limit has its own test with the real shape.
+	// The mock clock stands still, so the per-minute budget would never refill.
 	cfg.Business.UploadsPerMinute = 1000
 	cfg.Business.ImportsPerMinute = 1000
-	// Auto-approval (BR-17) is off by default so that the many tests of the manual flow (approve, reject, expiry,
-	// notifications to approvers) keep working on KELAS rooms. Tests of auto-approval pass withAutoApproval.
+	// Auto-approval (BR-17) is off by default, so tests of the manual flow can use KELAS rooms.
 	cfg.Business.AutoApproveMaxPoints = 0
 	for _, fn := range mutate {
 		fn(cfg)
@@ -108,7 +103,7 @@ func newEnv(t *testing.T, mutate ...func(*config.Config)) *env {
 
 	logs := &syncBuffer{}
 	var logOut io.Writer = logs
-	if os.Getenv("TEST_LOG") != "" { // set TEST_LOG=1 to see server logs while debugging a failing test
+	if os.Getenv("TEST_LOG") != "" {
 		logOut = io.MultiWriter(logs, os.Stderr)
 	}
 	log := slog.New(slog.NewTextHandler(logOut, nil))
@@ -145,7 +140,6 @@ func (r response) json() map[string]any {
 	return out
 }
 
-// errorCode returns error.code, or "" when the body is not the standard error envelope.
 func (r response) errorCode() string {
 	var env struct {
 		Error struct {
@@ -206,7 +200,6 @@ type session struct {
 	userID      string
 }
 
-// login signs in a seed account and fails the test if it does not succeed.
 func (e *env) login(identifier string, opts ...reqOpt) session {
 	e.t.Helper()
 	res := e.do("POST", "/api/v1/auth/login", map[string]string{"identifier": identifier, "password": seed.DevPassword}, opts...)
@@ -224,8 +217,6 @@ func (e *env) login(identifier string, opts ...reqOpt) session {
 	return session{accessToken: token, refresh: c.Value, userID: id}
 }
 
-// doUnchecked sends a request without validating the response against openapi.yaml. It is for tests
-// that provoke a 500, which the contract deliberately does not describe.
 func (e *env) doUnchecked(method, path string, body any, opts ...reqOpt) response {
 	e.t.Helper()
 	raw, err := json.Marshal(body)

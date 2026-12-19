@@ -48,7 +48,6 @@ func TestLimitUploads(t *testing.T) {
 		t.Fatalf("body %s lacks the RATE_LIMITED code", over.Body.String())
 	}
 
-	// Other users, other methods and JSON bodies are not held back by Alice's uploads.
 	if rec := send(bob, http.MethodPost, multipart); rec.Code != http.StatusNoContent {
 		t.Fatalf("another user: status %d, want 204", rec.Code)
 	}
@@ -59,7 +58,6 @@ func TestLimitUploads(t *testing.T) {
 		t.Fatalf("GET: status %d, want 204", rec.Code)
 	}
 
-	// The window slides: a minute later Alice may upload again.
 	clk.Add(time.Minute + time.Second)
 	if rec := send(alice, http.MethodPost, multipart); rec.Code != http.StatusNoContent {
 		t.Fatalf("after the window: status %d, want 204", rec.Code)
@@ -80,7 +78,6 @@ func TestLimitUploadsDryRun(t *testing.T) {
 	}
 	newClock := func() *clock.MockClock { return clock.NewMockClock(time.Date(2026, 10, 14, 3, 0, 0, 0, time.UTC)) }
 
-	// With the option, previews are free and only the real request is counted.
 	withSkip := httpx.LimitUploads(ratelimit.New(1, time.Minute, newClock()), httpx.SkipDryRun())(next)
 	for i := 0; i < 5; i++ {
 		if code := post(withSkip, "/x?dry_run=true"); code != http.StatusNoContent {
@@ -94,7 +91,6 @@ func TestLimitUploadsDryRun(t *testing.T) {
 		t.Fatalf("second real request: status %d, want 429", code)
 	}
 
-	// Without it, ?dry_run=true must not be a way around the limit.
 	plain := httpx.LimitUploads(ratelimit.New(1, time.Minute, newClock()))(next)
 	if code := post(plain, "/x?dry_run=true"); code != http.StatusNoContent {
 		t.Fatalf("first request: status %d, want 204", code)

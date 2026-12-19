@@ -37,7 +37,6 @@ func (e *env) purgeAt(r *jobs.Runner, now time.Time) int {
 	return n
 }
 
-// A letter nothing refers to is deleted once it is older than 24 hours; one a booking uses stays (BR-13 c, BR-19).
 func TestOrphanLettersArePurged(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -74,7 +73,6 @@ func TestOrphanLettersArePurged(t *testing.T) {
 	}
 }
 
-// A letter a booking refers to is kept for LETTER_RETENTION_DAYS, and beyond that while the booking is still live.
 func TestLetterRetention(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -105,7 +103,6 @@ func TestLetterRetention(t *testing.T) {
 	}
 }
 
-// Check-out photos go after PHOTO_RETENTION_DAYS, except while a report that is not SELESAI still shows them (#12).
 func TestPhotoRetention(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()
@@ -137,7 +134,6 @@ func TestPhotoRetention(t *testing.T) {
 		t.Errorf("the purged photo is still on disk (%v)", err)
 	}
 
-	// An open report keeps its photo however old it is.
 	if got := e.purgeAt(r, taken.Add(400*24*time.Hour)); got != 0 || e.purged(problemPhoto) {
 		t.Fatalf("a photo of an open report was purged (%d)", got)
 	}
@@ -155,7 +151,6 @@ func TestPhotoRetention(t *testing.T) {
 		t.Fatalf("after the report is finished: %d purged; want the photo", got)
 	}
 
-	// Opening a purged photo is 410 for those who may see it, and still 404 for those who may not.
 	if res := e.getAttachment(e.obToken(), normalPhoto); res.Code != http.StatusGone {
 		t.Errorf("OB opening a purged photo: %d; want 410", res.Code)
 	}
@@ -167,7 +162,6 @@ func TestPhotoRetention(t *testing.T) {
 	}
 }
 
-// The daily purge runs with the other jobs, at most once a day.
 func TestPurgeRunsDailyWithTheJobs(t *testing.T) {
 	e := newEnv(t)
 	r := e.jobRunner()

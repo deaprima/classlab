@@ -11,16 +11,16 @@ export const api = axios.create({
   timeout: 30_000,
 })
 
-// Separate instance without the 401 interceptor, so a failed refresh cannot trigger another refresh.
+// Separate instance without the 401 interceptor, so a failed refresh cannot
+// trigger another refresh.
 export const authClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
   timeout: 30_000,
 })
 
-// The refresh cookie is rotated on every use and replaying an old one revokes the whole session family
-// (decisions.md, Phase 1). Refreshes must therefore never overlap: callers in this tab share one
-// request, and a Web Lock makes other tabs wait so each refresh sends the newest cookie.
+// Refresh tokens rotate, so refreshes must never overlap: a Web Lock makes
+// other tabs wait for the newest cookie.
 const REFRESH_LOCK = 'classlab-auth-refresh'
 let refreshInFlight: Promise<string> | null = null
 
@@ -31,10 +31,29 @@ export function refreshAccessToken(): Promise<string> {
   return refreshInFlight
 }
 
+// The server accepts a rotated cookie once more for a short grace, so one quick
+// retry keeps the session.
+const REFRESH_RETRY_DELAY_MS = 500
+
 async function requestNewAccessToken(): Promise<string> {
-  const { data } = await authClient.post<RefreshResponse>('/auth/refresh')
+  let data: RefreshResponse
+  try {
+    ;({ data } = await authClient.post<RefreshResponse>('/auth/refresh'))
+  } catch (error) {
+    if (!isConnectionError(error)) throw error
+    await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS))
+    ;({ data } = await authClient.post<RefreshResponse>('/auth/refresh'))
+  }
   useAuthStore.getState().auth.setAccessToken(data.access_token)
   return data.access_token
+}
+
+function isConnectionError(error: unknown): boolean {
+  return (
+    error instanceof AxiosError &&
+    !error.response &&
+    error.code !== AxiosError.ERR_CANCELED
+  )
 }
 
 function runExclusive<T>(fn: () => Promise<T>): Promise<T> {
@@ -46,7 +65,6 @@ function runExclusive<T>(fn: () => Promise<T>): Promise<T> {
 
 let onSessionExpired: () => void = () => {}
 
-/** Called once a request got 401 and the refresh that followed failed too. */
 export function setSessionExpiredHandler(handler: () => void) {
   onSessionExpired = handler
 }
@@ -64,7 +82,6 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
     throw error
   }
   const config: RetriableConfig | undefined = error.config
-  // A 401 from login means wrong credentials, not an expired token.
   if (!config || config._retried || isCredentialEndpoint(config.url)) {
     throw error
   }
@@ -72,11 +89,15 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
 
   try {
     await refreshAccessToken()
-  } catch (_refreshError) {
-    onSessionExpired()
+  } catch (refreshError) {
+    if (
+      refreshError instanceof AxiosError &&
+      refreshError.response?.status === 401
+    ) {
+      onSessionExpired()
+    }
     throw error
   }
-  // The request interceptor attaches the new token.
   return api.request(config)
 })
 

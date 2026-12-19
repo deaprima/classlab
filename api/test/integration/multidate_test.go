@@ -11,7 +11,6 @@ func occ(date, from, to string) map[string]string {
 	return map[string]string{"start_at": at(date, from), "end_at": at(date, to)}
 }
 
-// postGroup files a multi-date request; the body carries occurrences instead of start_at and end_at.
 func (e *env) postGroup(token, room string, dates []map[string]string, extra map[string]any, opts ...reqOpt) response {
 	e.t.Helper()
 	body := map[string]any{"room_id": room, "purpose": "Kuliah pengganti", "occurrences": dates}
@@ -124,7 +123,6 @@ func TestMultiDateValidation(t *testing.T) {
 	if res := e.postGroup(student, room, []map[string]string{occ(mon, "08:00", "10:00")}, map[string]any{"start_at": at(tue, "08:00"), "end_at": at(tue, "09:00")}); res.Code != http.StatusUnprocessableEntity {
 		t.Errorf("both forms: %d; want 422", res.Code)
 	}
-	// A bad date among good ones names which one.
 	bad := e.postGroup(student, room, []map[string]string{occ(mon, "08:00", "10:00"), occ(tue, "05:00", "06:00")}, nil)
 	if bad.Code != http.StatusUnprocessableEntity || bad.errorCode() != "OUTSIDE_OPERATING_HOURS" {
 		t.Errorf("one date outside hours: %d %s", bad.Code, bad.Body.String())
@@ -164,7 +162,6 @@ func TestApprovingAGroupFailsAsAWholeWhenOneDateNowCollides(t *testing.T) {
 	res := e.postGroup(student, room, []map[string]string{occ(mon, "08:00", "10:00"), occ(tue, "08:00", "10:00")}, nil)
 	mustStatus(t, res, http.StatusCreated)
 	_, ids := groupIDs(t, res)
-	// A schedule sits on the second date anyway, as data from before the guard trigger of migration 000009 can.
 	e.insertScheduleUnguarded(room, "Dosen tamu", at(tue, "09:00"), at(tue, "10:00"))
 
 	r := e.action(e.kalabToken(), ids[0], "approve", nil)
@@ -218,7 +215,6 @@ func TestCancelScopeOccurrenceAndGroup(t *testing.T) {
 	if r := e.action(student, ids[0], "cancel", map[string]string{"scope": "EVERYTHING"}); r.Code != http.StatusUnprocessableEntity {
 		t.Errorf("unknown scope: %d; want 422", r.Code)
 	}
-	// Default scope is one date.
 	mustStatus(t, e.action(student, ids[0], "cancel", nil), http.StatusOK)
 	want := []string{"DIBATALKAN", "MENUNGGU", "MENUNGGU"}
 	for i, id := range ids {
@@ -226,7 +222,6 @@ func TestCancelScopeOccurrenceAndGroup(t *testing.T) {
 			t.Errorf("date %d = %s; want %s", i+1, got, want[i])
 		}
 	}
-	// GROUP cancels what is still cancellable and leaves the cancelled one alone.
 	mustStatus(t, e.action(student, ids[1], "cancel", map[string]string{"scope": "GROUP"}), http.StatusOK)
 	for i, id := range ids {
 		if got := e.bookingStatus(id); got != "DIBATALKAN" {
@@ -236,7 +231,6 @@ func TestCancelScopeOccurrenceAndGroup(t *testing.T) {
 	if n := e.eventCount(ids[0]); n != 2 {
 		t.Errorf("the first date has %d events; it was cancelled once", n)
 	}
-	// Nothing is left to cancel.
 	if r := e.action(student, ids[2], "cancel", map[string]string{"scope": "GROUP"}); r.Code != http.StatusConflict {
 		t.Errorf("cancelling a finished group: %d; want 409", r.Code)
 	}

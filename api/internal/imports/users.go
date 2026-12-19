@@ -35,8 +35,6 @@ var (
 	semesterPattern = regexp.MustCompile(`^[0-9]{4}-(GANJIL|GENAP)$`)
 )
 
-// userItem is one planned change. Its exported fields are exactly what plan_hash covers, so the apply
-// step can tell whether the database moved since the preview.
 type userItem struct {
 	Line       int    `json:"line"`
 	Action     string `json:"action"`
@@ -54,7 +52,6 @@ func (i userItem) hasCourse() bool {
 	return i.CourseCode != "" || i.CourseName != "" || i.ClassName != ""
 }
 
-// UserPreview is what the preview step returns; nothing is stored (BR-24).
 type UserPreview struct {
 	Rows     int        `json:"rows"`
 	ToCreate int        `json:"to_create"`
@@ -63,13 +60,11 @@ type UserPreview struct {
 	PlanHash string     `json:"plan_hash"`
 }
 
-// Credential is a new account's temporary password. It exists only in the apply response.
 type Credential struct {
 	Identifier        string `json:"identifier"`
 	TemporaryPassword string `json:"temporary_password"`
 }
 
-// UserApplyResult is returned once, with Cache-Control: no-store (BR-24).
 type UserApplyResult struct {
 	ImportID    uuid.UUID    `json:"import_id"`
 	Created     int          `json:"created"`
@@ -77,7 +72,6 @@ type UserApplyResult struct {
 	Credentials []Credential `json:"credentials"`
 }
 
-// PreviewUsers parses and plans the file without writing anything.
 func (s *Service) PreviewUsers(ctx context.Context, actor httpx.Principal, file io.Reader, semester string) (UserPreview, error) {
 	if !mayImport(actor) {
 		return UserPreview{}, httpx.ErrForbidden
@@ -108,9 +102,6 @@ func (s *Service) PreviewUsers(ctx context.Context, actor httpx.Principal, file 
 	return p, nil
 }
 
-// ApplyUsers creates and updates the accounts in one transaction. planHash must be the one the preview
-// returned for this same file and semester; if the database changed in between the plan differs and
-// nothing is written. Temporary passwords are generated here, returned once and stored only as hashes.
 func (s *Service) ApplyUsers(ctx context.Context, actor httpx.Principal, fileName string, file io.Reader, semester, planHash string) (UserApplyResult, error) {
 	if !mayImport(actor) {
 		return UserApplyResult{}, httpx.ErrForbidden
@@ -134,7 +125,7 @@ func (s *Service) ApplyUsers(ctx context.Context, actor httpx.Principal, fileNam
 		return UserApplyResult{}, errAlreadyApplied
 	}
 
-	// Plan outside the transaction first: hashing passwords is slow and must not hold the import lock.
+	// Hashing passwords is slow and must not hold the import lock, so plan once before taking it.
 	items, problems, err := planUsers(ctx, s.q, table)
 	if err != nil {
 		return UserApplyResult{}, err
@@ -164,7 +155,6 @@ func (s *Service) ApplyUsers(ctx context.Context, actor httpx.Principal, fileNam
 		if err := q.LockUserImport(ctx); err != nil {
 			return fmt.Errorf("locking user import: %w", err)
 		}
-		// Plan again under the lock: another import or edit may have landed since the check above.
 		fresh, problems, err := planUsers(ctx, q, table)
 		if err != nil {
 			return err
@@ -223,7 +213,6 @@ func (s *Service) ApplyUsers(ctx context.Context, actor httpx.Principal, fileNam
 			}
 		}
 
-		// The summary holds counts and the semester only; passwords never reach the audit log.
 		if err := audit.Record(ctx, tx, audit.Entry{
 			Actor: &actor, Action: audit.ActionUsersImported, EntityType: audit.EntityImport,
 			EntityID: importID, After: map[string]any{"rows": len(table.Rows), "created": created, "updated": updated, "semester": semester},
@@ -251,7 +240,6 @@ func (s *Service) ApplyUsers(ctx context.Context, actor httpx.Principal, fileNam
 		return UserApplyResult{}, fmt.Errorf("applying user import: %w", err)
 	}
 
-	// Counts only: neither the file content nor a credential is ever logged.
 	s.log.InfoContext(ctx, "user import applied", "import_id", result.ImportID.String(), "created", result.Created, "updated", result.Updated)
 	return result, nil
 }
@@ -263,8 +251,6 @@ func validateSemester(v string) error {
 	return nil
 }
 
-// planUsers checks every row and decides create or update, reading existing accounts in two queries for
-// the whole file. It never writes, so preview and apply share it.
 func planUsers(ctx context.Context, q *dbgen.Queries, t *Table) ([]userItem, []RowError, error) {
 	identifiers := make([]string, 0, len(t.Rows))
 	emails := make([]string, 0, len(t.Rows))
@@ -349,7 +335,6 @@ func planUsers(ctx context.Context, q *dbgen.Queries, t *Table) ([]userItem, []R
 		it.Action = actionCreate
 		if u, ok := byIdentifier[it.Identifier]; ok {
 			if u.Role != dbgen.UserRoleMAHASISWA {
-				// Only students are managed by import; another role is changed by an administrator (BR-24).
 				flag("identifier", "Identifier ini milik akun yang bukan mahasiswa dan tidak dapat diubah lewat impor.")
 			}
 			it.Action, it.existingID = actionUpdate, u.ID
@@ -367,8 +352,6 @@ func planUsers(ctx context.Context, q *dbgen.Queries, t *Table) ([]userItem, []R
 	return items, problems, nil
 }
 
-// hashPlan fingerprints the plan so the apply step can detect that the database changed after the
-// preview. It covers the semester, the file and every planned change.
 func hashPlan(semester, fileSHA string, items []userItem) string {
 	h := sha256.New()
 	if err := json.NewEncoder(h).Encode(struct {
@@ -376,14 +359,11 @@ func hashPlan(semester, fileSHA string, items []userItem) string {
 		File     string     `json:"file"`
 		Items    []userItem `json:"items"`
 	}{semester, fileSHA, items}); err != nil {
-		// Encoding plain strings and ints cannot fail; reaching this means the struct changed shape.
 		panic(fmt.Sprintf("hashing import plan: %v", err))
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// newCredentials makes a temporary password and its hash for every account the plan creates. Hashing is
-// deliberately slow, so it runs on several cores.
 func (s *Service) newCredentials(items []userItem) (plain, hashes map[string]string, err error) {
 	plain, hashes = make(map[string]string), make(map[string]string)
 	var ids []string

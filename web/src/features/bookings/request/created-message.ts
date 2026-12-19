@@ -7,7 +7,6 @@ function isGroup(
   return 'group_id' in result && 'bookings' in result
 }
 
-/** The toast after a request went through: says whether it is approved or waiting for a decision. */
 export function createdMessage(result: Booking | BookingGroupResult): string {
   const waiting = result.status === 'MENUNGGU'
   if (isGroup(result)) {

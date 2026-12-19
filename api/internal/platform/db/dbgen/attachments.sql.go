@@ -60,9 +60,7 @@ type GetAttachmentAccessRow struct {
 	ReportRoomTypes  []string           `json:"report_room_types"`
 }
 
-// A download needs the file's own row and the room types of everything that refers to it: the
-// people who may open a file are decided by what the file is attached to (BR-16, BR-19), never by
-// guessing from its name. The type arrays are cast to text[] (see the note in room_types.sql).
+// Access follows what the file is attached to (BR-16, BR-19), so its references come along.
 func (q *Queries) GetAttachmentAccess(ctx context.Context, id uuid.UUID) (GetAttachmentAccessRow, error) {
 	row := q.db.QueryRow(ctx, getAttachmentAccess, id)
 	var i GetAttachmentAccessRow
@@ -93,7 +91,6 @@ type GetLetterForRequesterRow struct {
 	PurgedAt   pgtype.Timestamptz `json:"purged_at"`
 }
 
-// Used when a booking names a letter: it must exist, be a letter, be the requester's own and not be purged.
 func (q *Queries) GetLetterForRequester(ctx context.Context, id uuid.UUID) (GetLetterForRequesterRow, error) {
 	row := q.db.QueryRow(ctx, getLetterForRequester, id)
 	var i GetLetterForRequesterRow
@@ -147,6 +144,33 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 	return i, err
 }
 
+const isPreviousCheckoutPhoto = `-- name: IsPreviousCheckoutPhoto :one
+SELECT EXISTS (
+  SELECT 1 FROM bookings mine
+  WHERE mine.requester_id = $1 AND mine.status = 'BERLANGSUNG'
+    AND $2::uuid = (
+      SELECT prev.checkout_attachment_id FROM bookings prev
+      WHERE prev.room_id = mine.room_id AND prev.id <> mine.id
+        AND prev.checked_out_at <= mine.checked_in_at AND prev.checkout_attachment_id IS NOT NULL
+      ORDER BY prev.checked_out_at DESC, prev.id
+      LIMIT 1
+    )
+)
+`
+
+type IsPreviousCheckoutPhotoParams struct {
+	RequesterID  uuid.UUID `json:"requester_id"`
+	AttachmentID uuid.UUID `json:"attachment_id"`
+}
+
+// The check-out shown at check-in (LatestCheckoutOfRoom), for as long as that booking runs (BR-11).
+func (q *Queries) IsPreviousCheckoutPhoto(ctx context.Context, arg IsPreviousCheckoutPhotoParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isPreviousCheckoutPhoto, arg.RequesterID, arg.AttachmentID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listAttachmentsByUploader = `-- name: ListAttachmentsByUploader :many
 SELECT id, kind, original_name, content_type, size_bytes, created_at
 FROM attachments
@@ -171,7 +195,6 @@ type ListAttachmentsByUploaderRow struct {
 	CreatedAt    time.Time      `json:"created_at"`
 }
 
-// A requester's own files, for picking a letter again (a letter may back several bookings).
 func (q *Queries) ListAttachmentsByUploader(ctx context.Context, arg ListAttachmentsByUploaderParams) ([]ListAttachmentsByUploaderRow, error) {
 	rows, err := q.db.Query(ctx, listAttachmentsByUploader,
 		arg.UploadedBy,
@@ -234,10 +257,7 @@ type LockPurgeableAttachmentsRow struct {
 	StoragePath string    `json:"storage_path"`
 }
 
-// Files due for deletion (BR-13 c, BR-16, BR-19), locked so two instances of the job do not both take them.
-//   - orphans: older than orphan_before and referred to by nothing;
-//   - photos older than photo_before, unless a report that is not SELESAI still shows them;
-//   - letters older than letter_before, unless a live booking (MENUNGGU, DISETUJUI, BERLANGSUNG) still needs them.
+// Due: orphans, photos no open report shows, letters no live booking needs (BR-13, BR-16, BR-19).
 func (q *Queries) LockPurgeableAttachments(ctx context.Context, arg LockPurgeableAttachmentsParams) ([]LockPurgeableAttachmentsRow, error) {
 	rows, err := q.db.Query(ctx, lockPurgeableAttachments,
 		arg.OrphanBefore,

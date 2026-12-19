@@ -8,11 +8,13 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"net/http"
 	"testing"
+	"time"
+
+	"classlab/api/internal/httpx"
 )
 
-// jpegWithOrientation encodes a w x h picture whose top-left pixel is red and the rest blue, then inserts
-// an EXIF segment carrying the orientation and a fake GPS block, as a phone camera would.
 func jpegWithOrientation(t *testing.T, w, h, orientation int) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -21,7 +23,6 @@ func jpegWithOrientation(t *testing.T, w, h, orientation int) []byte {
 			img.Set(x, y, color.RGBA{0, 0, 255, 255})
 		}
 	}
-	// A 4x4 red block keeps the corner visible after JPEG's 8x8 compression.
 	for y := 0; y < min(4, h); y++ {
 		for x := 0; x < min(4, w); x++ {
 			img.Set(x, y, color.RGBA{255, 0, 0, 255})
@@ -41,7 +42,7 @@ func jpegWithOrientation(t *testing.T, w, h, orientation int) []byte {
 		0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1, 0, byte(orientation), 0, 0,
 		0, 0, 0, 0,
 	}
-	gps := append([]byte{0xFF, 0xFE, 0x00, 0x16}, []byte("GPS:-6.200000,106.816666")[:20]...) // a comment segment
+	gps := append([]byte{0xFF, 0xFE, 0x00, 0x16}, []byte("GPS:-6.200000,106.816666")[:20]...)
 	out := append([]byte{}, raw[:2]...)
 	out = append(out, exif...)
 	out = append(out, gps...)
@@ -63,9 +64,6 @@ func isReddish(c color.Color) bool {
 }
 
 func TestProcessImageAppliesExifOrientationToThePixels(t *testing.T) {
-	// The red block is at the top-left of the stored picture. Where it must end up once the picture is
-	// upright, for a 16x8 source: orientation 1 stays, 6 (rotate clockwise) moves it to the top-right of
-	// an 8x16 picture, 8 (counter-clockwise) to the bottom-left, 3 (180) to the bottom-right.
 	cases := []struct {
 		orientation int
 		wantW       int
@@ -150,7 +148,7 @@ func TestProcessImageShrinksLargePicturesOnly(t *testing.T) {
 }
 
 func TestProcessImageFlattensTransparencyOnWhite(t *testing.T) {
-	img := image.NewNRGBA(image.Rect(0, 0, 8, 8)) // every pixel fully transparent
+	img := image.NewNRGBA(image.Rect(0, 0, 8, 8))
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
 		t.Fatal(err)
@@ -166,7 +164,6 @@ func TestProcessImageFlattensTransparencyOnWhite(t *testing.T) {
 }
 
 func TestProcessImageReadsWebP(t *testing.T) {
-	// A 1x1 lossless WebP.
 	webp, err := base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
 	if err != nil {
 		t.Fatal(err)
@@ -268,5 +265,37 @@ func TestStoredPathShapeBlocksEscapes(t *testing.T) {
 		if storedPath.MatchString(p) {
 			t.Errorf("%q should be refused", p)
 		}
+	}
+}
+
+func TestPreparePhotoWaitsForADecodeSlotAndGivesUpWhenBusy(t *testing.T) {
+	saved := decodeWait
+	decodeWait = 20 * time.Millisecond
+	t.Cleanup(func() { decodeWait = saved })
+
+	s := &Service{limits: Limits{MaxLetterBytes: 5 << 20, MaxPhotoBytes: 5 << 20}}
+	photo := jpegWithOrientation(t, 16, 16, 1)
+
+	for range cap(decodeSlots) {
+		decodeSlots <- struct{}{}
+	}
+	_, err := s.PreparePhoto(photo, "photo")
+	var custom *httpx.CustomDomainError
+	if !errors.As(err, &custom) || custom.StatusCode != http.StatusServiceUnavailable || custom.Code != "SERVICE_BUSY" {
+		t.Fatalf("all slots taken: got %v, want 503 SERVICE_BUSY", err)
+	}
+
+	go func() {
+		time.Sleep(5 * time.Millisecond)
+		<-decodeSlots
+	}()
+	if _, err := s.PreparePhoto(photo, "photo"); err != nil {
+		t.Fatalf("slot freed during the wait: %v", err)
+	}
+	for range cap(decodeSlots) - 1 {
+		<-decodeSlots
+	}
+	if len(decodeSlots) != 0 {
+		t.Fatalf("%d slots still held after the decodes finished", len(decodeSlots))
 	}
 }

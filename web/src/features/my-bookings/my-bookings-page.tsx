@@ -35,7 +35,6 @@ const route = getRouteApi('/_authenticated/bookings/')
 
 const PER_PAGE = 10
 
-/** What belongs on "Pengajuan Saya": requests that are waiting, approved, running or refused. */
 const LISTED: readonly BookingStatus[] = [
   'MENUNGGU',
   'DISETUJUI',
@@ -58,13 +57,11 @@ function inTab(b: Booking, tab: Tab): boolean {
   return b.status === tab
 }
 
-/** Pengajuan Saya (Figma): the list of current requests with the selected one on the right. */
 export function MyBookings() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const now = useNow()
   const wide = useMediaQuery('(min-width: 1024px)')
-  // Bookings that have not ended; fixed per visit so the query key stays stable.
   const from = useMemo(() => new Date().toISOString(), [])
   const bookings = useBookings({ mine: true, from, per_page: 100 })
   const [editing, setEditing] = useState<Booking | null>(null)
@@ -75,7 +72,6 @@ export function MyBookings() {
   const all = (bookings.data?.data ?? [])
     .filter((b) => LISTED.includes(b.status))
     .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))
-  // Search and room type narrow the whole list; the tab and the page narrow what is left.
   const narrowed = all.filter(
     (b) =>
       (!search.type || b.room.type === search.type) && matchesQuery(b, search.q)
@@ -97,7 +93,6 @@ export function MyBookings() {
   const selectedId = search.booking ?? shown[0]?.id
 
   const select = (booking: Booking) => {
-    // Beside the list there is a detail panel; on a narrow screen the row opens the popup.
     if (wide) {
       navigate({ search: (prev) => ({ ...prev, booking: booking.id }) })
     } else {
@@ -296,7 +291,6 @@ export function SidePanel({
   id: string
   now: Date
   title?: string
-  /** Left out where the panel is read-only (Riwayat). */
   onEdit?: (b: Booking) => void
   onCancel?: (b: Booking) => void
 }) {

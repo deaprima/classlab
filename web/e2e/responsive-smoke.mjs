@@ -1,8 +1,6 @@
-// Responsive smoke test (docs/tasks.md 6.5.1): every student page, every staff page (as ADMIN, who
-// can open them all) and the home of each staff role, at four viewports, must not scroll sideways
-// (`scrollWidth <= innerWidth`) and must not crash. The API is mocked in the browser, so no backend
-// is needed. Run with `pnpm smoke:responsive`; set SMOKE_SHOTS=<dir> to keep a screenshot of each
-// page and viewport. This does not replace the real-device checklist (docs/responsive-checklist.md).
+// Responsive smoke test: every student page, every staff page (as ADMIN, who
+// can open them all) and the home of each staff role, at four viewports, must
+// not scroll sideways (`scrollWidth <= innerWidth`) and must not crash.
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
@@ -48,7 +46,6 @@ const ROOM = {
   close_time: null,
 }
 
-// Staff accounts; ADMIN opens every staff page, the others only get their own home checked.
 const staff = (id, identifier, name, role) => ({
   ...USER,
   id,
@@ -300,7 +297,6 @@ const STAFF_PAGES = [
   '/account',
 ]
 
-// The home page differs per staff role (queue, room status, check-outs), so each one gets its own run.
 const RUNS = [
   ...STUDENT_PAGES.map((path) => ({ user: USER, path })),
   ...STAFF_PAGES.map((path) => ({ user: ADMIN, path })),
@@ -323,10 +319,8 @@ try {
         viewport: { width: viewport.width, height: viewport.height },
       })
       const page = await context.newPage()
-      // A page that crashes would pass the width check while showing nothing, so errors fail it too.
       const errors = []
       page.on('pageerror', (err) => errors.push(err.message))
-      // Signed out only on the sign-in page; everything else restores the mocked session.
       if (path === '/sign-in') {
         await page.route('**/api/v1/auth/refresh', (r) =>
           r.fulfill({ status: 401, contentType: 'application/json', body: '{}' })

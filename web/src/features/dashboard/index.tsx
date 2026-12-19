@@ -41,12 +41,10 @@ import {
 const UPCOMING_LIMIT = 3
 const SUBMISSIONS_LIMIT = 4
 
-/** Beranda of MAHASISWA and ORGANISASI (docs/DESIGN.md: "Dashboard Mahasiswa", "Beranda Organisasi"). */
 export function Dashboard() {
   const user = useAuthStore((state) => state.auth.user)
   const me = useMe()
   const now = useNow()
-  // Bookings that have not ended yet; fixed per visit so the query key stays stable.
   const from = useMemo(() => new Date().toISOString(), [])
   const bookings = useBookings({ mine: true, from, per_page: 100 })
 

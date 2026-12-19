@@ -11,10 +11,8 @@ import (
 
 const scheduleHeader = "room_code,title,day_of_week,start_time,end_time,semester_start,semester_end,skip_dates\n"
 
-// schedCSV builds a schedule file from lines without the header.
 func schedCSV(lines ...string) string { return scheduleHeader + strings.Join(lines, "\n") + "\n" }
 
-// Four Mondays from 19 Oct 2026, all after the test clock (14 Oct 2026, a Wednesday).
 func monday(room, title, start, end string) string {
 	return room + "," + title + ",1," + start + "," + end + ",2026-10-19,2026-11-09,"
 }
@@ -52,7 +50,6 @@ func TestSchedulePreviewStoresNothingAndDescribesThePlan(t *testing.T) {
 	res := e.schedPreview(tu, csv)
 	mustStatus(t, res, http.StatusOK)
 	body := res.json()
-	// 4 Mondays, and 4 Wednesdays (21 Oct to 11 Nov is outside the range: 21, 28, Nov 4 = 3) minus the skipped 28 Oct.
 	if body["rows"] != float64(2) || body["occurrences"] != float64(4+2) {
 		t.Errorf("preview = %v, want 2 rows and 6 meetings", body)
 	}
@@ -80,7 +77,6 @@ func TestScheduleImportCreatesAcademicMeetings(t *testing.T) {
 	}
 	importID := res.json()["import_id"].(string)
 
-	// Three meetings (19 Oct, 2 Nov, 9 Nov; 26 Oct is skipped), tied to the import and the importer.
 	rows, err := e.pool.Query(t.Context(),
 		`SELECT to_char(start_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI'), to_char(end_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI'), source::text, import_id::text, created_by::text
 		 FROM room_schedules WHERE room_id = $1 ORDER BY start_at`, room)
@@ -111,7 +107,6 @@ func TestScheduleImportCreatesAcademicMeetings(t *testing.T) {
 	if items := dataOf(list); len(items) != 1 || items[0].(map[string]any)["status"] != "COMMITTED" || items[0].(map[string]any)["semester"] != nil {
 		t.Errorf("history = %v", items)
 	}
-	// The same file again is refused outright.
 	if again := e.schedApply(tu, csv, e.schedPlanHash(tu, csv)); again.Code != http.StatusConflict || again.errorCode() != "IMPORT_ALREADY_APPLIED" {
 		t.Errorf("second apply: %d %s, want 409 IMPORT_ALREADY_APPLIED", again.Code, again.errorCode())
 	}
@@ -123,7 +118,7 @@ func TestScheduleImportDisplacesPendingAndApprovedBookings(t *testing.T) {
 	room := e.insertRoom("IMP-D", "KELAS", 30)
 	pending := e.insertBooking(room, mahasiswaA, "MENUNGGU", "Belajar bersama", at(mon, "08:30"), at(mon, "09:30"))
 	approved := e.insertBooking(room, mahasiswaB, "DISETUJUI", "Rapat", at(mon, "09:30"), at(mon, "10:30"))
-	adjacent := e.insertBooking(room, mahasiswaA, "DISETUJUI", "Sesudah kuliah", at(mon, "10:30"), at(mon, "12:00")) // starts after the class ends
+	adjacent := e.insertBooking(room, mahasiswaA, "DISETUJUI", "Sesudah kuliah", at(mon, "10:30"), at(mon, "12:00"))
 	csv := schedCSV("IMP-D,Kalkulus,1,08:00,10:00,2026-10-19,2026-10-19,")
 
 	preview := e.schedPreview(tu, csv)
@@ -161,11 +156,9 @@ func TestScheduleImportDisplacesPendingAndApprovedBookings(t *testing.T) {
 	if got := e.bookingStatus(adjacent); got != "DISETUJUI" {
 		t.Errorf("the back-to-back booking became %s: [start, end) must not collide", got)
 	}
-	// The displaced requesters did nothing wrong: no violation points.
 	if n := e.countRows("SELECT count(*) FROM violations"); n != 0 {
 		t.Errorf("violations = %d, want 0", n)
 	}
-	// The academic meeting is a plain overlay in the room afterwards.
 	if e.academicCount(room) != 1 {
 		t.Errorf("academic meetings = %d, want 1", e.academicCount(room))
 	}
@@ -211,7 +204,6 @@ func TestScheduleImportTreatsOtherCollisionsAsLineErrors(t *testing.T) {
 		}
 	}
 
-	// Applying such a file stores nothing, not even the fine line.
 	before := e.countRows("SELECT count(*) FROM room_schedules")
 	apply := e.schedApply(tu, csv, res.json()["plan_hash"].(string))
 	if apply.Code != http.StatusUnprocessableEntity || apply.errorCode() != "IMPORT_INVALID" {
@@ -271,7 +263,6 @@ func TestScheduleImportPlanChangesAreCaughtBeforeAnythingIsWritten(t *testing.T)
 		t.Errorf("no plan_hash: %d, want 422", res.Code)
 	}
 
-	// A request lands in the slot after the preview: the displaced-bookings part of the plan is now different.
 	late := e.insertBooking(room, mahasiswaA, "MENUNGGU", "Datang belakangan", at(mon, "09:00"), at(mon, "10:00"))
 	res := e.schedApply(tu, csv, hash)
 	if res.Code != http.StatusConflict || res.errorCode() != "IMPORT_PLAN_CHANGED" {
@@ -280,7 +271,6 @@ func TestScheduleImportPlanChangesAreCaughtBeforeAnythingIsWritten(t *testing.T)
 	if e.bookingStatus(late) != "MENUNGGU" || e.academicCount(room) != 0 {
 		t.Error("a stale apply changed something")
 	}
-	// A new preview sees the booking and the apply then displaces it.
 	fresh := e.schedPreview(tu, csv)
 	if n := len(fresh.json()["bookings_to_cancel"].([]any)); n != 1 {
 		t.Fatalf("fresh preview lists %d bookings, want 1", n)
@@ -305,7 +295,6 @@ func TestScheduleRollbackRemovesOnlyUpcomingMeetings(t *testing.T) {
 		t.Fatalf("meetings after the import = %d, want 4", e.academicCount(room))
 	}
 
-	// A week later the first meeting (19 Oct) is behind us.
 	e.clock.Add(7 * 24 * time.Hour)
 	tu = e.tuToken() // the access token from before the jump has expired
 	res := e.do("POST", "/api/v1/imports/"+importID+"/rollback", nil, bearer(tu))
@@ -332,8 +321,6 @@ func TestScheduleRollbackRemovesOnlyUpcomingMeetings(t *testing.T) {
 		t.Errorf("second rollback: %d %s, want 409 INVALID_STATE", again.Code, again.errorCode())
 	}
 
-	// Replacing a semester: after a rollback the same file can be imported again, and the meeting that
-	// stayed behind does not get in its way because a re-import only creates what is still to come.
 	again := e.schedApply(tu, csv, e.schedPlanHash(tu, csv))
 	mustStatus(t, again, http.StatusOK)
 	if again.json()["occurrences"] != float64(3) || e.academicCount(room) != 1+3 {
@@ -344,7 +331,6 @@ func TestScheduleRollbackRemovesOnlyUpcomingMeetings(t *testing.T) {
 func TestScheduleRollbackIsLimitedToScheduleImports(t *testing.T) {
 	e := newEnv(t)
 	tu := e.tuToken()
-	// A student import cannot be rolled back (BR-23 applies to schedules).
 	csv := "identifier,name\n23400001,Mahasiswa Baru\n"
 	hash := e.importPreview(tu, csv, importSemester).json()["plan_hash"].(string)
 	imp := e.importApply(tu, csv, importSemester, hash).json()["import_id"].(string)
@@ -379,7 +365,6 @@ func TestScheduleImportAccess(t *testing.T) {
 	if res := e.schedPreview("", csv); res.Code != http.StatusUnauthorized {
 		t.Errorf("anonymous: %d, want 401", res.Code)
 	}
-	// TU and administrators import for every room type.
 	admin := e.adminToken()
 	mustStatus(t, e.schedApply(admin, csv, e.schedPlanHash(admin, csv)), http.StatusOK)
 }
@@ -397,8 +382,6 @@ func TestImportingWhileBookingsArriveNeverLeavesAnOverlap(t *testing.T) {
 		tokens[i] = e.login(s).accessToken
 	}
 
-	// The import and requests for the same slot race. Whatever the order, the room ends up with either the
-	// meeting or a booking in that slot, never both (brief 4.4).
 	var wg sync.WaitGroup
 	statuses := make([]int, len(tokens))
 	var importStatus int

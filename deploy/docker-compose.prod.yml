@@ -59,9 +59,15 @@ services:
       UPLOAD_DIR: /data/uploads
       UPLOAD_RATE_PER_MIN: ${UPLOAD_RATE_PER_MIN:-10}
       IMPORT_RATE_PER_MIN: ${IMPORT_RATE_PER_MIN:-30}
+      LOGIN_FAILURES_PER_IP: ${LOGIN_FAILURES_PER_IP:-100}
       # Only Caddy can reach the API (no published port), and it sits on this stack's private network.
       # Its X-Real-IP is believed from these ranges, so each user gets their own login rate limit.
       TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      # The Go runtime collects garbage harder as it nears this, well before the container limit below,
+      # so a burst (photo decodes, argon2 logins) slows the API down instead of getting it killed.
+      GOMEMLIMIT: ${API_GOMEMLIMIT:-800MiB}
+    # A hard ceiling so a runaway API cannot take Postgres and Caddy on the same host down with it.
+    mem_limit: ${API_MEM_LIMIT:-1g}
     volumes:
       - uploads:/data/uploads
     depends_on:

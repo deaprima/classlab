@@ -32,7 +32,6 @@ vi.mock('@/components/layout/page', () => ({
   ),
 }))
 
-// The detail sheet and the form have their own tests.
 vi.mock('./components/report-detail-sheet', () => ({
   ReportDetailSheet: () => null,
 }))

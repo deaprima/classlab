@@ -27,7 +27,7 @@ Dipakai sebelum go-live pertama dan sebelum setiap rilis. Pemasangan ada di [REA
 - [ ] Peringatan disk hampir penuh (unggahan dan volume Docker tumbuh).
 
 **Uji di perangkat nyata**
-- [ ] iOS/Safari dan Android/Chrome tercatat di [docs/camera-manual-test.md](../docs/camera-manual-test.md) dan [docs/responsive-checklist.md](../docs/responsive-checklist.md).
+- [ ] Kamera (scan QR dan foto check-out) serta tampilan mobile diuji di iOS/Safari dan Android/Chrome.
 - [ ] Satu alur penuh di production: ajukan, approve, check-in (scanner **dan** kamera ponsel), check-out dengan foto, riwayat.
 
 ## B. Setiap rilis
@@ -44,24 +44,14 @@ Dipakai sebelum go-live pertama dan sebelum setiap rilis. Pemasangan ada di [REA
    cd /opt/classlab && git fetch --tags && git checkout v0.1.0
    cd deploy && VERSION=v0.1.0 docker compose -f docker-compose.prod.yml up -d --build
    ```
-5. Periksa: `dc ps` (semua `healthy`, `migrate` `exited (0)`), `dc logs --since 5m api` tanpa `"level":"ERROR"`, dan `/health` di dalam jaringan menampilkan versi yang baru: `dc exec -T api wget -q -O - http://127.0.0.1:8080/health` (versi sengaja tidak tampil di alamat publik).
+5. Periksa: `docker compose -f docker-compose.prod.yml ps` (semua `healthy`, `migrate` `exited (0)`), `docker compose -f docker-compose.prod.yml logs --since 5m api` tanpa `"level":"ERROR"`, dan `/health` di dalam jaringan menampilkan versi yang baru: `docker compose -f docker-compose.prod.yml exec -T api wget -q -O - http://127.0.0.1:8080/health` (versi sengaja tidak tampil di alamat publik).
 6. Cadangan manual **sebelum** rilis yang menyertakan migrasi: `./backup.sh`.
 
 **Rollback:** kembalikan tag sebelumnya dan jalankan perintah langkah 4. Migrasi punya `down`; urutannya ada di RUNBOOK.
 
-## C. Hal yang sengaja belum ada (batas MVP)
+## C. Hal yang sengaja belum ada (batas rilis pertama)
 
 - Notifikasi hanya di dalam aplikasi (tanpa email/WhatsApp); lupa password ditangani admin.
 - Satu unit organisasi (rumpun TI); belum multi-fakultas.
 - Satu server tanpa failover; pemulihan bergantung pada backup di atas.
 - Belum ada uji beban; pantau `docker stats` pada pemakaian nyata pertama lalu sesuaikan ukuran server.
-
-## D. Hasil uji stack production di lokal (2026-11-21)
-
-Stack `docker-compose.prod.yml` dijalankan di laptop dengan `SITE_ADDRESS=localhost`, lalu dibersihkan.
-
-Lolos: build image API dan web; migrasi berjalan (versi 9, `migrate` exit 0); API `healthy`; HTTPS dan redirect 80 ke 443; header keamanan (CSP, HSTS, `X-Frame-Options`, dll.); `Cache-Control: no-store` di API; `createadmin` dan login (cookie refresh `HttpOnly`, `Secure`, `Path=/api/v1/auth`); `GET /users` ditolak 403 sebelum password sementara diganti; versi rilis terbaca dari `/health`; `backup.sh` (dump dan arsip unggahan) dan `restore-test.sh`; `BACKUP_REMOTE` tanpa rclone gagal dengan pesan jelas.
-
-Alamat health dari luar: `GET /api/v1/health` diuji lewat Caddy, menjawab 200 dan 503 saat database dimatikan; tanpa versi dan tanpa rincian komponen.
-
-Tidak teruji di lokal: sertifikat Let's Encrypt asli (lokal memakai CA internal Caddy), `rclone` ke Google Drive, dan beban nyata.

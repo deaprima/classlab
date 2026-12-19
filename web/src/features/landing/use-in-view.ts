@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** Whether the user asked for less motion; then nothing animates and the final state shows at once. */
 export function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -9,10 +8,6 @@ export function prefersReducedMotion(): boolean {
   )
 }
 
-/**
- * True once the element has scrolled into view (and stays true). Without IntersectionObserver, or
- * with reduced motion, it is true from the start, so the content is never hidden for good.
- */
 export function useInView<T extends Element>(threshold = 0.2) {
   const ref = useRef<T>(null)
   const [seen, setSeen] = useState(

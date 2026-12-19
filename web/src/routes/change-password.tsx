@@ -7,7 +7,6 @@ const searchSchema = z.object({
   redirect: z.string().optional(),
 })
 
-// Outside `_authenticated` on purpose: an account with a temporary password sees this page and no shell.
 export const Route = createFileRoute('/change-password')({
   validateSearch: searchSchema,
   beforeLoad: async ({ location }) => {

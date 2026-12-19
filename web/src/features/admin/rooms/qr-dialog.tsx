@@ -18,7 +18,6 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useRoomQr } from '@/features/rooms/api'
 import { useRotateRoomQr } from './api'
 
-/** Figma "TU – Dialog QR Ruang": the room's check-in QR, to print and stick on the door. */
 export function RoomQrDialog({
   room,
   onOpenChange,
@@ -138,7 +137,6 @@ function RoomQrContent({ room, onClose }: { room: Room; onClose: () => void }) {
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-/** Prints just the QR and the room name from a hidden frame, so the app's own page is untouched. */
 function printQr(room: Room, image: string) {
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')

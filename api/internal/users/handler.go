@@ -18,8 +18,6 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Routes must be mounted behind httpx.Authenticate. Administrators and TU may reach them; the service
-// narrows TU to student accounts and keeps creation for administrators.
 func (h *Handler) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(httpx.RequireRoles(httpx.RoleAdmin, httpx.RoleTU))
@@ -111,7 +109,6 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		// A malformed id can never match a row.
 		httpx.WriteError(w, r, httpx.ErrNotFound)
 		return
 	}
@@ -134,7 +131,6 @@ type resetPasswordResponse struct {
 	TemporaryPassword string `json:"temporary_password"`
 }
 
-// resetPassword returns the new temporary password once. no-store keeps it out of every cache.
 func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 

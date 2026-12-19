@@ -13,10 +13,8 @@ import (
 )
 
 const (
-	// formOverhead is room in the request for the text fields and multipart framing on top of the photo.
 	formOverhead = 64 << 10
-	// formMemory is how much of a multipart body is held in memory; the body cap keeps it below this.
-	formMemory = 8 << 20
+	formMemory   = 8 << 20
 )
 
 type Handler struct {
@@ -28,8 +26,6 @@ func NewHandler(svc *Service, maxPhotoBytes int64) *Handler {
 	return &Handler{svc: svc, maxPhotoBytes: maxPhotoBytes}
 }
 
-// Register mounts the report routes on a router that is already behind httpx.Authenticate.
-// Any role may file and read their own reports; only the approvers of the room type change status.
 func (h *Handler) Register(r chi.Router) {
 	r.Post("/", h.create)
 	r.Get("/", h.list)
@@ -59,7 +55,6 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() {
 		if err := r.MultipartForm.RemoveAll(); err != nil {
-			// Temp files are only used for bodies above formMemory, which the body cap rules out.
 			httpx.LogError(r, "removing multipart temp files", err)
 		}
 	}()
@@ -89,9 +84,6 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusCreated, created)
 }
 
-// readPhoto returns the uploaded photo bytes, or nil when none was sent. Browsers send an empty file
-// part when no file is chosen; that counts as no photo. Reading stops one byte past the limit so an
-// oversized file is detected without loading all of it.
 func (h *Handler) readPhoto(r *http.Request) ([]byte, error) {
 	file, header, err := r.FormFile("photo")
 	if errors.Is(err, http.ErrMissingFile) {

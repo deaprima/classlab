@@ -33,11 +33,10 @@ const (
 var codePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
 
 type Service struct {
-	pool  *db.Pool
-	q     *dbgen.Queries
-	clock clock.Clock
-	types *roomtypes.Store
-	// publicBaseURL is the frontend address the QR links to (the first CORS origin; see app.NewRouter).
+	pool          *db.Pool
+	q             *dbgen.Queries
+	clock         clock.Clock
+	types         *roomtypes.Store
 	publicBaseURL string
 }
 
@@ -65,16 +64,12 @@ type CreateInput struct {
 	CloseTime  string
 }
 
-// UpdateInput holds only the fields the caller sent; nil means "leave unchanged".
-// The code is immutable: schedules and reports refer to rooms by what people read on the door.
 type UpdateInput struct {
-	Name       *string
-	Type       *string
-	Capacity   *int
-	Facilities *[]string
-	IsActive   *bool
-	// OpenTime and CloseTime change the room's own hours; ClearOperatingHours puts it back on the type's
-	// default hours (BR-29).
+	Name                *string
+	Type                *string
+	Capacity            *int
+	Facilities          *[]string
+	IsActive            *bool
 	OpenTime            *string
 	CloseTime           *string
 	ClearOperatingHours bool
@@ -134,7 +129,6 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]Room, int64, error)
 	return out, total, nil
 }
 
-// Create adds a room. Who may do so depends on the room's type: its approvers and administrators (BR-10).
 func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateInput) (Room, error) {
 	in.Code = strings.ToUpper(strings.TrimSpace(in.Code))
 	in.Name = strings.TrimSpace(in.Name)
@@ -233,7 +227,7 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 		return Room{}, httpx.ValidationError(problems...)
 	}
 
-	// Same lock as bookings and schedules take, so a change cannot interleave with them.
+	// Bookings and schedules take the same lock, so a change cannot interleave with them.
 	var updated Room
 	err := s.pool.WithTx(ctx, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -243,8 +237,6 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 		}
 		before := FromRow(Row(locked))
 
-		// Hours are judged as they will be after the change, so sending only one of the two is fine when
-		// the room already has the other.
 		if in.OpenTime != nil || in.CloseTime != nil {
 			open, closing, problems := mergeOwnHours(locked.OpenTime, locked.CloseTime, in.OpenTime, in.CloseTime)
 			if len(problems) > 0 {
@@ -253,7 +245,6 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 			params.OpenTime, params.CloseTime = open, closing
 		}
 
-		// The actor must manage the type the room has now, and the type it is moving to.
 		if err := s.types.RequireRoomManager(ctx, actor, before.Type); err != nil {
 			return err
 		}
@@ -288,13 +279,12 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 	return updated, nil
 }
 
-// Delete soft-deletes a room (BR-07). Schedules and past bookings stay as history.
 func (s *Service) Delete(ctx context.Context, actor httpx.Principal, id uuid.UUID) error {
 	now := s.clock.Now()
 	err := s.pool.WithTx(ctx, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		// Locking first means a booking being created right now either commits before this check
-		// (and blocks the delete) or waits for the delete and is refused as ROOM_INACTIVE/not found.
+		// Under the lock, a booking being created either commits before this check or is refused
+		// afterwards.
 		locked, err := q.LockRoom(ctx, id)
 		if err != nil {
 			return err
@@ -345,8 +335,6 @@ func validateName(v string) []httpx.ErrorDetail {
 	return nil
 }
 
-// validateType accepts any type the database knows. Which types exist is data (room_type_policies),
-// not something this package lists by hand.
 func validateType(v string) []httpx.ErrorDetail {
 	if !dbgen.RoomType(v).Valid() {
 		return []httpx.ErrorDetail{{Field: "type", Message: "Tipe ruang tidak dikenal."}}
@@ -361,8 +349,7 @@ func validateCapacity(v int) []httpx.ErrorDetail {
 	return nil
 }
 
-// normalizeFacilities trims entries, drops duplicates (case-insensitively) and always returns a
-// non-nil slice, so "[]" clears the column instead of being read as "not provided".
+// It returns a non-nil slice, so "[]" clears the column instead of meaning "not provided".
 func normalizeFacilities(in []string) ([]string, []httpx.ErrorDetail) {
 	out := make([]string, 0, len(in))
 	seen := make(map[string]bool, len(in))
@@ -382,7 +369,6 @@ func normalizeFacilities(in []string) ([]string, []httpx.ErrorDetail) {
 	return out, nil
 }
 
-// constraintDetail maps unique/foreign-key violations to a field error instead of a 500.
 func constraintDetail(err error) (httpx.ErrorDetail, bool) {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) {
@@ -397,12 +383,10 @@ func constraintDetail(err error) (httpx.ErrorDetail, bool) {
 	return httpx.ErrorDetail{}, false
 }
 
-// escapeLike neutralises LIKE wildcards so user input is matched literally.
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-// parseOwnHours reads the optional room-specific hours of a new room (BR-29): both or neither.
 func parseOwnHours(open, closing string) (pgtype.Time, pgtype.Time, []httpx.ErrorDetail) {
 	if open == "" && closing == "" {
 		return pgtype.Time{}, pgtype.Time{}, nil
@@ -410,9 +394,6 @@ func parseOwnHours(open, closing string) (pgtype.Time, pgtype.Time, []httpx.Erro
 	return mergeOwnHours(pgtype.Time{}, pgtype.Time{}, &open, &closing)
 }
 
-// mergeOwnHours applies a requested change to a room's current hours and checks the result: both set or
-// both empty, "HH:MM", on the 30-minute grid, open before close. Room hours are not bounded by the type's
-// default window; a room may open longer than its type's default (BR-29).
 func mergeOwnHours(curOpen, curClose pgtype.Time, newOpen, newClose *string) (pgtype.Time, pgtype.Time, []httpx.ErrorDetail) {
 	open, hasOpen := roomtypes.MinutesOf(curOpen)
 	closing, hasClose := roomtypes.MinutesOf(curClose)

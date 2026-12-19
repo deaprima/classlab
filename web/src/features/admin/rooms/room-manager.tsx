@@ -48,7 +48,6 @@ const PER_PAGE = 20
 
 type Editing = { mode: 'create' } | { mode: 'edit'; room: Room } | null
 
-/** "Ruang & Jadwal" (Figma "TU – Ruang & Jadwal"): rooms and manual schedules, with the room editor beside the list. */
 export function RoomManager() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -58,7 +57,6 @@ export function RoomManager() {
   const [dialog, setDialog] = useState<Editing>(null)
   const [qrRoom, setQrRoom] = useState<Room | null>(null)
   const [deleting, setDeleting] = useState<Room | null>(null)
-  // Errors (e.g. 409 ROOM_HAS_ACTIVE_BOOKINGS) are shown by the default toast handler.
   const remove = useDeleteRoom({ onSuccess: () => setDeleting(null) })
 
   const type = search.type
@@ -73,7 +71,6 @@ export function RoomManager() {
   const selected =
     rows.find((r) => r.id === search.room) ?? (wide ? rows[0] : undefined)
 
-  // Chips offer the types this manager runs; the server enforces the same scope (ACCESS.manageRooms).
   const types = useMemo(
     () =>
       (policies.data ?? [])
@@ -335,7 +332,6 @@ export function RoomManager() {
   )
 }
 
-/** The QR card of the side panel (Figma "QR Check-in"); printing and replacing the token live in its dialog. */
 function QrCard({ room, onOpen }: { room: Room; onOpen: () => void }) {
   return (
     <div className='flex flex-col gap-3 rounded-xl border p-4'>

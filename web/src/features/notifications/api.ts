@@ -13,7 +13,6 @@ import {
 import { queryKeys } from '@/lib/query-keys'
 import { useNotificationStreamStore } from './stream-store'
 
-/** brief.md 6.2: fallback polling every 30 s when the stream is not available. */
 const POLL_INTERVAL_MS = 30_000
 
 export function useNotifications(query: NotificationListQuery) {
@@ -31,7 +30,6 @@ export function useNotifications(query: NotificationListQuery) {
   })
 }
 
-/** Unread count for the header badge: `meta.total` of the unread filter (decisions.md, Phase 4). */
 export function useUnreadCount() {
   const connected = useNotificationStreamStore((s) => s.connected)
   return useQuery({

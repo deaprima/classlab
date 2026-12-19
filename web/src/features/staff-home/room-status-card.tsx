@@ -23,7 +23,6 @@ const SEGMENTS = [
   },
 ] as const
 
-/** "Status Ruang" (Figma): a ring of the rooms in use, available and requested right now, with the numbers beside it. */
 export function RoomStatusCard({
   title,
   totalLabel,
@@ -33,10 +32,8 @@ export function RoomStatusCard({
   isError,
 }: {
   title: string
-  /** Under the big number in the ring ("Total Ruang"). */
   totalLabel: string
   counts: RoomStatusCounts | undefined
-  /** Link beside the title, to the schedule of the rooms. */
   action?: React.ReactNode
   isPending: boolean
   isError: boolean

@@ -13,19 +13,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// PurgePolicy says how old a file must be before it is deleted (BR-13 c, BR-16, BR-19).
 type PurgePolicy struct {
-	OrphanAge       time.Duration // a file nothing refers to
-	PhotoRetention  time.Duration // a photo, unless a report that is not SELESAI still shows it
-	LetterRetention time.Duration // a letter, unless a live booking still needs it
+	OrphanAge       time.Duration
+	PhotoRetention  time.Duration
+	LetterRetention time.Duration
 }
 
-// PurgeExpired deletes the files that are due and marks them purged, so that opening one answers 410. It
-// works in batches and returns how many files it removed.
-//
-// The rows are locked and marked purged in a transaction, and the files are deleted after it commits. A file
-// whose deletion fails stays on disk and is logged with its path; it is never reachable again because the row
-// says purged, which is the safe way round (deleting first could leave a row that points at nothing).
+// Rows are marked purged before the files are deleted: a failed deletion leaves an unreachable
+// file, never a row that points at nothing.
 func (s *Service) PurgeExpired(ctx context.Context, now time.Time, p PurgePolicy, batch int) (int, error) {
 	total := 0
 	for {

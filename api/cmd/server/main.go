@@ -42,7 +42,6 @@ func main() {
 	defer pool.Close()
 	appLogger.Info("database connection established successfully")
 
-	// Dev seed accounts share a published password; they must never be live in production.
 	if cfg.AppEnv == "production" {
 		if err := seed.AssertNoDevAccounts(ctx, pool); err != nil {
 			appLogger.Error("refusing to start", slog.String("error", err.Error()))
@@ -50,7 +49,7 @@ func main() {
 		}
 	}
 
-	// One clock for the router and the jobs, so a booking made at a shifted time also expires on that time.
+	// Shared by the router and the jobs, so a shifted clock (DEV_CLOCK_START) applies to both.
 	var clk clock.Clock = clock.NewRealClock()
 	if !cfg.DevClockStart.IsZero() {
 		clk = clock.NewShiftedClock(cfg.DevClockStart)
@@ -67,11 +66,8 @@ func main() {
 	}
 
 	server := &http.Server{
-		Addr:    ":" + cfg.Port,
-		Handler: router,
-		// ReadTimeout covers the whole request body, and a report photo is up to 5 MB, so it is generous;
-		// ReadHeaderTimeout is the tight one against slow-header attacks. The notification stream lifts the
-		// write deadline for its own connection.
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -91,7 +87,7 @@ func main() {
 
 	<-shutdownChan
 	appLogger.Info("shutting down server gracefully...")
-	// Ends the notification streams, which would otherwise hold Shutdown until its timeout.
+	// End the notification streams, which would otherwise hold Shutdown until its timeout.
 	cancel()
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)

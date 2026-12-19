@@ -6,7 +6,6 @@ import {
 } from '@/lib/api-types'
 import { queryKeys } from '@/lib/query-keys'
 
-/** Status of every bookable room for [start_at, end_at). Pass `null` to skip (e.g. invalid range). */
 export function useAvailability(query: AvailabilityQuery | null) {
   return useQuery({
     queryKey: queryKeys.availability.check(

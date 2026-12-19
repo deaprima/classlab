@@ -6,14 +6,12 @@ import {
 import { addDays, toApiDateTime, todayWib } from '@/lib/datetime'
 
 export type RoomStatusCounts = {
-  /** Rooms counted (those the viewer manages). */
   total: number
   inUse: number
   available: number
   requested: number
 }
 
-/** Counts the rooms by status; `types` limits them to the room types the viewer manages (all when undefined). */
 export function roomStatusCounts(
   rooms: readonly AvailabilityRoom[],
   types?: readonly RoomType[]
@@ -34,14 +32,12 @@ export function roomStatusCounts(
   return counts
 }
 
-/** "33%" of rooms in use, 0 when there are no rooms. */
 export function occupancyPercent(counts: RoomStatusCounts): number {
   return counts.total === 0
     ? 0
     : Math.round((counts.inUse / counts.total) * 100)
 }
 
-/** Today in WIB as [from, to) for the API's RFC 3339 filters. */
 export function todayRange(now: Date): { from: string; to: string } {
   const today = todayWib(now)
   return {
@@ -50,20 +46,14 @@ export function todayRange(now: Date): { from: string; to: string } {
   }
 }
 
-/** A room being used right now and by what. */
 export type InUseItem = {
   room: Room
-  /** Lecture title, or the purpose of the booking. */
   title: string
   kind: 'SCHEDULE' | 'BOOKING'
   start_at: string
   end_at: string
 }
 
-/**
- * The rooms in use at `now`, those ending first at the top. The entry shown is the one that covers
- * `now` (schedule or booking), so the times match what is happening in the room.
- */
 export function inUseNow(
   rooms: readonly AvailabilityRoom[],
   now: Date,

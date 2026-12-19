@@ -53,7 +53,6 @@ describe('roomStatusCounts', () => {
 
 describe('todayRange', () => {
   it('spans the WIB day of the given moment', () => {
-    // 2026-10-21 18:00 UTC is already 22 Oct 01:00 WIB.
     const { from, to } = todayRange(new Date('2026-10-21T18:00:00Z'))
     expect(Date.parse(from)).toBe(Date.parse('2026-10-21T17:00:00Z'))
     expect(Date.parse(to)).toBe(Date.parse('2026-10-22T17:00:00Z'))

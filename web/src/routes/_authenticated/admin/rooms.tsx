@@ -9,7 +9,6 @@ const searchSchema = z.object({
   page: positiveIntParam,
   q: z.string().optional().catch(undefined),
   type: z.enum(ROOM_TYPES).optional().catch(undefined),
-  /** Room open in the side editor. */
   room: uuidParam,
 })
 

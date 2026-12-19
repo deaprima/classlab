@@ -1,7 +1,6 @@
 import { Logo } from '@/assets/logo'
 import { ThemeToggle } from '@/components/theme-toggle'
 
-/** Figma `Logo / Full`: the orange-dot mark and the product name. */
 function BrandLogo() {
   return (
     <div className='flex items-center gap-2'>
@@ -11,10 +10,6 @@ function BrandLogo() {
   )
 }
 
-/**
- * Change-password (Figma "Ganti Password"): one card centered on the canvas, the logo on top.
- * The theme toggle sits top right.
- */
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className='flex min-h-svh flex-col px-4'>
@@ -31,9 +26,6 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
   )
 }
 
-/**
- * Sign-in (Figma "Login"): full screen. On wide screens the canvas holds the brand panel and the rounded form card; below `lg` only the form remains, full screen. The brand panel is the inverse of the page (dark in light theme, light in dark theme); the card follows the theme.
- */
 export function SplitAuthLayout({
   aside,
   children,
@@ -71,7 +63,6 @@ export function SplitAuthLayout({
 function BrandPanel() {
   return (
     <div className='hidden w-125 shrink-0 flex-col items-center justify-end gap-4 rounded-3xl bg-inverse px-8 py-10 lg:flex'>
-      {/* The panel is the inverse of the page, so the tile is too. */}
       <Logo inverse className='size-18' />
       <p className='flex flex-col items-center text-center text-[32px] leading-10 font-semibold tracking-[-0.64px] whitespace-nowrap'>
         <span className='text-fg-inverse'>Satu platform untuk</span>

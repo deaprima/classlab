@@ -128,8 +128,7 @@ type SeedScheduleParams struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// No conflict target: this also swallows the exclusion-constraint violation raised by a session
-// that is already there, which is what makes seeding repeatable.
+// Also swallows the exclusion-constraint violation, which makes seeding repeatable.
 func (q *Queries) SeedSchedule(ctx context.Context, arg SeedScheduleParams) (int64, error) {
 	result, err := q.db.Exec(ctx, seedSchedule,
 		arg.RoomID,

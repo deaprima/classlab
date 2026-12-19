@@ -43,7 +43,6 @@ func TestCreateAdminMakesUnitAndAccountThatMustChangeThePassword(t *testing.T) {
 	if role != "ADMIN" || unit != bootstrap.DefaultOrgUnit || !mustChange || !active {
 		t.Errorf("got role=%s unit=%q mustChange=%v active=%v", role, unit, mustChange, active)
 	}
-	// Only the hash is stored, and it verifies the password that was shown.
 	if hash == temp {
 		t.Error("the password is stored in plain text")
 	}

@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-/** "1–10 dari 23" with previous/next icon buttons; hidden when everything fits on one page. */
 export function ListFooter({
   page,
   perPage,
@@ -13,7 +12,6 @@ export function ListFooter({
   total: number
   onPageChange: (page: number) => void
 }) {
-  // One page needs no controls.
   if (total <= perPage) return null
   const pages = Math.ceil(total / perPage)
   const from = (page - 1) * perPage + 1

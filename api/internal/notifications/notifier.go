@@ -11,33 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Message is what a notification says, independent of how it reaches anyone.
 type Message struct {
-	Type    string // one of the Type constants
+	Type    string
 	Title   string
 	Body    string
-	RefType string // one of the Ref constants
+	RefType string
 	RefID   uuid.UUID
 }
 
-// Medium delivers messages. Business code never talks to a medium directly, only to the Notifier, so
-// adding Web Push (Phase 8) means adding a Medium and listing it in app wiring, with no change to the
-// code that decides who is told what.
-//
-// Both methods run inside the caller's transaction (q is bound to it). The in-app medium writes rows
-// there, so a notification commits or rolls back with the change that caused it (agent.md section 7, #7).
-// A medium that reaches outside the database must not send from here, because the transaction can still
-// roll back; it should record the message for sending after commit.
+// Both methods run inside the caller's transaction, so a medium that reaches outside the database
+// must not send here: the transaction can still roll back.
 type Medium interface {
-	// ToUser delivers m to one user.
 	ToUser(ctx context.Context, q *dbgen.Queries, userID uuid.UUID, m Message, at time.Time) error
-	// ToApprovers delivers m to every active user whose role approves roomType (BR-10), except exclude
-	// when it is not uuid.Nil (people are not told about what they did themselves).
 	ToApprovers(ctx context.Context, q *dbgen.Queries, roomType string, m Message, exclude uuid.UUID, at time.Time) error
 }
 
-// Notifier hands each message to every configured medium. The first failing medium aborts the call,
-// which fails the caller's transaction: a half-delivered notification is worse than a retried request.
 type Notifier struct {
 	media []Medium
 }
@@ -64,8 +52,6 @@ func (n *Notifier) ToApprovers(ctx context.Context, q *dbgen.Queries, roomType s
 	return nil
 }
 
-// InApp stores notifications in the notifications table. The live stream hears about each row when the
-// transaction commits (see db/queries/notifications.sql).
 type InApp struct{}
 
 func (InApp) ToUser(ctx context.Context, q *dbgen.Queries, userID uuid.UUID, m Message, at time.Time) error {

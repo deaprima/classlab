@@ -182,7 +182,6 @@ describe('RoomDetail', () => {
     await expect
       .element(screen.getByRole('button', { name: '09:00, tersedia' }))
       .toBeEnabled()
-    // The room closes at 12:00: no slot after 11:30.
     await expect
       .element(screen.getByRole('button', { name: /^12:00/ }))
       .not.toBeInTheDocument()

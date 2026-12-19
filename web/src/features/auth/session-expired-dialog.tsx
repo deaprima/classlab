@@ -12,11 +12,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 
-/**
- * Shown when a request got 401 and the refresh failed too. It cannot be dismissed: the only way on
- * is to sign in again. Local state is dropped only then, so the page behind does not refetch into
- * more 401s while the dialog is open.
- */
 export function SessionExpiredDialog() {
   const { open, redirect, close } = useSessionExpiredStore()
   const queryClient = useQueryClient()

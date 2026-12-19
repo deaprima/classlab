@@ -12,7 +12,6 @@ const buttonVariants = cva(
           'bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-disabled disabled:text-fg-tertiary disabled:opacity-100',
         accent:
           'bg-brand text-on-brand hover:bg-brand-hover active:bg-brand-pressed disabled:bg-disabled disabled:text-fg-tertiary disabled:opacity-100',
-        // No red buttons (DESIGN.md section 9): a destructive action is a Primary button with a clear label.
         destructive:
           'bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-disabled disabled:text-fg-tertiary disabled:opacity-100',
         outline:

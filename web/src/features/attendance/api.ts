@@ -7,7 +7,6 @@ import {
 } from '@/lib/api-types'
 import { queryKeys } from '@/lib/query-keys'
 
-/** Check-in and check-out change a booking's status and, for check-out, free the rest of the slot. */
 function useRefreshAfterAttendance() {
   const queryClient = useQueryClient()
   return () => {
@@ -49,9 +48,7 @@ export function useCheckOut() {
       const form = new FormData()
       form.append('condition', condition)
       if (note) form.append('note', note)
-      // The server re-encodes the photo; the file name only has to look like an image.
       form.append('photo', photo, 'checkout.jpg')
-      // axios sets the multipart boundary itself for FormData.
       return (
         await api.post<CheckOutResult>(`/bookings/${bookingId}/check-out`, form)
       ).data

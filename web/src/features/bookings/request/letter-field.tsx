@@ -27,14 +27,12 @@ import { useLetters, useUploadLetter } from './letters'
 import { LETTER_NUMBER_MAX, type RequestFormValues } from './request-schema'
 
 const LETTER_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp'
-/** MAX_LETTER_MB of the API; the server stays the authority. */
 const LETTER_MAX_BYTES = 5 * 1024 * 1024
 
 type LetterFieldProps = {
   required: boolean
 }
 
-/** The letter of an organisation or auditorium request: upload one, or reuse an earlier letter (BR-19). */
 export function LetterField({ required }: LetterFieldProps) {
   const form = useFormContext<RequestFormValues>()
   const [picked, setPicked] = useState<Attachment | null>(null)

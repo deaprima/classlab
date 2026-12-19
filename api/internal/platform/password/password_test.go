@@ -7,7 +7,6 @@ import (
 	"classlab/api/internal/platform/password"
 )
 
-// Cheap parameters keep the suite fast; the format and comparison logic are what is under test.
 func newHasher() *password.Hasher { return password.NewHasher(8, 1, 1) }
 
 func TestHashAndVerify(t *testing.T) {
@@ -44,7 +43,6 @@ func TestVerifyUsesParametersFromStoredHash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A hasher configured with different costs must still verify older hashes.
 	ok, err := password.NewHasher(16, 2, 2).Verify("pw", hash)
 	if err != nil || !ok {
 		t.Fatalf("Verify with different configured cost = %v, %v; want true, nil", ok, err)

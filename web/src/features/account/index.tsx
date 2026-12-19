@@ -38,7 +38,6 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-/** Status line of the account, in words: active, blocked from booking until a date, or disabled. */
 function accountStatus(user: User, now: Date): string {
   if (!user.is_active) return 'Nonaktif'
   const until = user.booking_blocked_until
@@ -48,7 +47,6 @@ function accountStatus(user: User, now: Date): string {
   return 'Aktif'
 }
 
-/** Akun Saya: profile for every role; violation points and their history for MAHASISWA and ORGANISASI. */
 export function Account() {
   const session = useAuthStore((state) => state.auth.user)
   const me = useMe()

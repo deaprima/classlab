@@ -22,7 +22,6 @@ import {
 } from '@/components/ui/form'
 import { Textarea } from '@/components/ui/textarea'
 
-// BR-04 and the API's limits (decisions.md, Phase 3).
 const REASON_MIN = 5
 const REASON_MAX = 500
 
@@ -46,7 +45,6 @@ function reasonSchema(required: boolean) {
 
 type ReasonValues = { reason: string }
 
-/** Asks for the reason a decision needs; `required` follows BR-04 for reject and approved-cancel. */
 export function ReasonDialog({
   open,
   onOpenChange,
@@ -66,7 +64,6 @@ export function ReasonDialog({
   confirmText: string
   required: boolean
   isPending: boolean
-  /** Field label; "(opsional)" is added when the reason is not required. */
   label?: string
   placeholder?: string
   onSubmit: (reason: string) => void
