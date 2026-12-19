@@ -23,17 +23,18 @@ type roomSeed struct {
 	Facilities []string
 }
 
+// Codes read building.floor.room: A10.03.02 is the second room on the third floor of building A10.
 var roomSeeds = []roomSeed{
-	{"KLS-101", "Ruang Kelas 101", dbgen.RoomTypeKELAS, 40, []string{"Proyektor", "AC", "Whiteboard"}},
-	{"KLS-102", "Ruang Kelas 102", dbgen.RoomTypeKELAS, 40, []string{"Proyektor", "AC", "Whiteboard"}},
-	{"KLS-201", "Ruang Kelas 201", dbgen.RoomTypeKELAS, 60, []string{"Proyektor", "AC", "Sound System"}},
-	{"LAB-1", "Lab Jaringan", dbgen.RoomTypeLAB, 30, []string{"Proyektor", "AC", "Switch & Router", "30 PC"}},
-	{"LAB-2", "Lab RPL", dbgen.RoomTypeLAB, 40, []string{"Proyektor", "AC", "40 PC"}},
-	{"LAB-3", "Lab Multimedia", dbgen.RoomTypeLAB, 35, []string{"Proyektor", "AC", "35 PC", "Tablet Grafis"}},
-	{"AUD-1", "Auditorium", dbgen.RoomTypeAUDITORIUM, 300, []string{"Proyektor", "AC", "Sound System", "Panggung"}},
-	{"UJI-1", "Ruang Ujian 1", dbgen.RoomTypeRUANGUJIAN, 40, []string{"AC", "Whiteboard"}},
-	{"UJI-2", "Ruang Ujian 2", dbgen.RoomTypeRUANGUJIAN, 60, []string{"AC", "Whiteboard"}},
-	{"SDG-1", "Ruang Sidang", dbgen.RoomTypeRUANGSIDANG, 15, []string{"Proyektor", "AC", "Meja Rapat"}},
+	{"A10.01.01", "Ruang Kelas 101", dbgen.RoomTypeKELAS, 40, []string{"Proyektor", "AC", "Whiteboard"}},
+	{"A10.01.02", "Ruang Kelas 102", dbgen.RoomTypeKELAS, 40, []string{"Proyektor", "AC", "Whiteboard"}},
+	{"A10.01.03", "Ruang Kelas 201", dbgen.RoomTypeKELAS, 60, []string{"Proyektor", "AC", "Sound System"}},
+	{"A10.03.01", "Lab Jaringan", dbgen.RoomTypeLAB, 30, []string{"Proyektor", "AC", "Switch & Router", "30 PC"}},
+	{"A10.03.02", "Lab RPL", dbgen.RoomTypeLAB, 40, []string{"Proyektor", "AC", "40 PC"}},
+	{"A10.03.03", "Lab Multimedia", dbgen.RoomTypeLAB, 35, []string{"Proyektor", "AC", "35 PC", "Tablet Grafis"}},
+	{"A10.04.01", "Auditorium", dbgen.RoomTypeAUDITORIUM, 300, []string{"Proyektor", "AC", "Sound System", "Panggung"}},
+	{"A10.02.02", "Ruang Ujian 1", dbgen.RoomTypeRUANGUJIAN, 40, []string{"AC", "Whiteboard"}},
+	{"A10.02.03", "Ruang Ujian 2", dbgen.RoomTypeRUANGUJIAN, 60, []string{"AC", "Whiteboard"}},
+	{"A10.02.01", "Ruang Sidang", dbgen.RoomTypeRUANGSIDANG, 15, []string{"Proyektor", "AC", "Meja Rapat"}},
 }
 
 type classSeed struct {
@@ -45,18 +46,18 @@ type classSeed struct {
 }
 
 var timetable = []classSeed{
-	{"LAB-2", time.Monday, "07:00", "09:30", "Basis Data (Praktikum)"},
-	{"KLS-101", time.Monday, "08:00", "10:00", "Algoritma dan Pemrograman"},
-	{"LAB-1", time.Monday, "13:00", "15:30", "Jaringan Komputer (Praktikum)"},
-	{"KLS-102", time.Tuesday, "09:00", "11:00", "Matematika Diskrit"},
-	{"LAB-3", time.Tuesday, "10:00", "12:30", "Multimedia (Praktikum)"},
-	{"KLS-201", time.Tuesday, "13:00", "15:00", "Manajemen Proyek TI"},
-	{"LAB-2", time.Wednesday, "09:00", "11:30", "Pemrograman Web (Praktikum)"},
-	{"KLS-101", time.Wednesday, "10:00", "12:00", "Sistem Operasi"},
-	{"LAB-1", time.Thursday, "08:00", "10:30", "Keamanan Jaringan (Praktikum)"},
-	{"KLS-201", time.Thursday, "10:00", "12:00", "Rekayasa Perangkat Lunak"},
-	{"KLS-102", time.Friday, "07:30", "09:30", "Basis Data (Teori)"},
-	{"LAB-3", time.Friday, "13:00", "15:30", "Desain Antarmuka (Praktikum)"},
+	{"A10.03.02", time.Monday, "07:00", "09:30", "Basis Data (Praktikum)"},
+	{"A10.01.01", time.Monday, "08:00", "10:00", "Algoritma dan Pemrograman"},
+	{"A10.03.01", time.Monday, "13:00", "15:30", "Jaringan Komputer (Praktikum)"},
+	{"A10.01.02", time.Tuesday, "09:00", "11:00", "Matematika Diskrit"},
+	{"A10.03.03", time.Tuesday, "10:00", "12:30", "Multimedia (Praktikum)"},
+	{"A10.01.03", time.Tuesday, "13:00", "15:00", "Manajemen Proyek TI"},
+	{"A10.03.02", time.Wednesday, "09:00", "11:30", "Pemrograman Web (Praktikum)"},
+	{"A10.01.01", time.Wednesday, "10:00", "12:00", "Sistem Operasi"},
+	{"A10.03.01", time.Thursday, "08:00", "10:30", "Keamanan Jaringan (Praktikum)"},
+	{"A10.01.03", time.Thursday, "10:00", "12:00", "Rekayasa Perangkat Lunak"},
+	{"A10.01.02", time.Friday, "07:30", "09:30", "Basis Data (Teori)"},
+	{"A10.03.03", time.Friday, "13:00", "15:30", "Desain Antarmuka (Praktikum)"},
 }
 
 // seedRooms creates the sample rooms and a weekly timetable. Both steps skip what already exists.

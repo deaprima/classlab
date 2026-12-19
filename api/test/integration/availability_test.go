@@ -74,8 +74,8 @@ func TestAvailabilityReportsAllThreeStatuses(t *testing.T) {
 		}
 	}
 	// Seeded rooms are free on Tuesday 09:00-11:00 except where the timetable says otherwise.
-	if got["KLS-102"] != "DIGUNAKAN" || got["LAB-2"] != "TERSEDIA" {
-		t.Errorf("seed timetable not reflected: KLS-102=%s (Matematika Diskrit 09-11), LAB-2=%s", got["KLS-102"], got["LAB-2"])
+	if got["A10.01.02"] != "DIGUNAKAN" || got["A10.03.02"] != "TERSEDIA" {
+		t.Errorf("seed timetable not reflected: A10.01.02=%s (Matematika Diskrit 09-11), A10.03.02=%s", got["A10.01.02"], got["A10.03.02"])
 	}
 
 	// conflicts list what is in the way, with the booking status exposed and times in WIB.
@@ -157,13 +157,13 @@ func TestAvailabilityFilters(t *testing.T) {
 	if len(all) != 10 {
 		t.Errorf("rooms = %v; want the 10 seeded ones", all)
 	}
-	if got := list("&type=LAB"); !slices.Equal(got, []string{"LAB-1", "LAB-2", "LAB-3"}) {
+	if got := list("&type=LAB"); !slices.Equal(got, []string{"A10.03.01", "A10.03.02", "A10.03.03"}) {
 		t.Errorf("type=LAB: %v", got)
 	}
-	if got := list("&capacity_min=40"); !slices.Equal(got, []string{"AUD-1", "KLS-101", "KLS-102", "KLS-201", "LAB-2", "UJI-1", "UJI-2"}) {
+	if got := list("&capacity_min=40"); !slices.Equal(got, []string{"A10.01.01", "A10.01.02", "A10.01.03", "A10.02.02", "A10.02.03", "A10.03.02", "A10.04.01"}) {
 		t.Errorf("capacity_min=40: %v", got)
 	}
-	if got := list("&type=LAB&capacity_min=40"); !slices.Equal(got, []string{"LAB-2"}) {
+	if got := list("&type=LAB&capacity_min=40"); !slices.Equal(got, []string{"A10.03.02"}) {
 		t.Errorf("combined: %v", got)
 	}
 	if got := list("&capacity_min=500"); len(got) != 0 {
@@ -203,19 +203,19 @@ func TestAvailabilityAcceptsAnUnescapedPlusOffset(t *testing.T) {
 	raw := "/api/v1/availability?start_at=" + at(mon, "07:00") + "&end_at=" + at(mon, "09:30") + "&type=LAB"
 	res := e.do("GET", raw, nil, tok)
 	mustStatus(t, res, http.StatusOK)
-	if got := statusByCode(res)["LAB-2"]; got != "DIGUNAKAN" {
-		t.Errorf("LAB-2 = %q; want DIGUNAKAN (seeded Basis Data 07:00-09:30 on Monday)", got)
+	if got := statusByCode(res)["A10.03.02"]; got != "DIGUNAKAN" {
+		t.Errorf("A10.03.02 = %q; want DIGUNAKAN (seeded Basis Data 07:00-09:30 on Monday)", got)
 	}
 
 	encoded := "/api/v1/availability?start_at=2026-10-19T07%3A00%3A00%2B07%3A00&end_at=2026-10-19T09%3A30%3A00%2B07%3A00"
-	if got := statusByCode(e.do("GET", encoded, nil, tok))["LAB-2"]; got != "DIGUNAKAN" {
-		t.Errorf("percent-encoded form: LAB-2 = %q", got)
+	if got := statusByCode(e.do("GET", encoded, nil, tok))["A10.03.02"]; got != "DIGUNAKAN" {
+		t.Errorf("percent-encoded form: A10.03.02 = %q", got)
 	}
 
 	// A different offset is the same instant: 00:00Z is 07:00 WIB.
 	utc := "/api/v1/availability?start_at=2026-10-19T00:00:00Z&end_at=2026-10-19T02:30:00Z"
-	if got := statusByCode(e.do("GET", utc, nil, tok))["LAB-2"]; got != "DIGUNAKAN" {
-		t.Errorf("UTC form: LAB-2 = %q", got)
+	if got := statusByCode(e.do("GET", utc, nil, tok))["A10.03.02"]; got != "DIGUNAKAN" {
+		t.Errorf("UTC form: A10.03.02 = %q", got)
 	}
 }
 
@@ -336,11 +336,11 @@ func TestAvailabilityFiltersByEveryRoomType(t *testing.T) {
 	e := newEnv(t)
 	tok := bearer(e.login(mahasiswaA).accessToken)
 	for typ, want := range map[string][]string{
-		"KELAS":        {"KLS-101", "KLS-102", "KLS-201"},
-		"LAB":          {"LAB-1", "LAB-2", "LAB-3"},
-		"AUDITORIUM":   {"AUD-1"},
-		"RUANG_UJIAN":  {"UJI-1", "UJI-2"},
-		"RUANG_SIDANG": {"SDG-1"},
+		"KELAS":        {"A10.01.01", "A10.01.02", "A10.01.03"},
+		"LAB":          {"A10.03.01", "A10.03.02", "A10.03.03"},
+		"AUDITORIUM":   {"A10.04.01"},
+		"RUANG_UJIAN":  {"A10.02.02", "A10.02.03"},
+		"RUANG_SIDANG": {"A10.02.01"},
 	} {
 		res := e.do("GET", availabilityPath(at(tue, "20:00"), at(tue, "21:00"), "&type="+typ), nil, tok)
 		if res.Code != http.StatusOK {
