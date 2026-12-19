@@ -167,6 +167,15 @@ describe('labels', () => {
 })
 
 describe('greetingName', () => {
+  it.each([
+    ['Dr. Budi Santoso (Admin)', 'Budi'],
+    ['Prof. Dr. Siti Rahma, M.Kom.', 'Siti'],
+    ['Rina, S.Kom.', 'Rina'],
+    ['Dr.', 'Dr.'],
+  ])('skips academic titles: %s -> %s', (name, expected) => {
+    expect(greetingName({ name, role: 'ADMIN' })).toBe(expected)
+  })
+
   it('uses the first name for students and the full name for organisations', () => {
     expect(greetingName({ name: 'Nisrina Nur Fatin', role: 'MAHASISWA' })).toBe(
       'Nisrina'

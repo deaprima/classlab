@@ -1,5 +1,6 @@
 import { attendanceRules } from '@/config/attendance-rules'
 import { type Booking } from '@/lib/api-types'
+import { nameWords } from '@/lib/utils'
 
 const MINUTE = 60_000
 
@@ -102,5 +103,5 @@ export function expiresInLabel(booking: Booking, now: Date): string | null {
 
 export function greetingName(user: { name: string; role: string }): string {
   if (user.role === 'ORGANISASI') return user.name
-  return user.name.trim().split(/\s+/)[0] ?? user.name
+  return nameWords(user.name)[0] ?? user.name
 }

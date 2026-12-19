@@ -38,8 +38,15 @@ export function getPageNumbers(currentPage: number, totalPages: number) {
   return rangeWithDots
 }
 
+// Drops academic titles: "Prof. Dr. Budi Santoso, M.Kom." -> ["Budi", "Santoso"].
+export function nameWords(name: string): string[] {
+  const words = name.split(',')[0].split(/\s+/).filter(Boolean)
+  const untitled = words.filter((w) => !w.endsWith('.'))
+  return untitled.length > 0 ? untitled : words
+}
+
 export function getDisplayNameInitials(displayName: string): string {
-  const words = displayName.trim().split(/\s+/).filter(Boolean)
+  const words = nameWords(displayName)
   const lettered = words.filter((w) => /^\p{L}/u.test(w))
   const parts = lettered.length > 0 ? lettered : words
   if (parts.length === 0) return '?'

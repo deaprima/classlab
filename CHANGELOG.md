@@ -20,6 +20,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 - GitHub Actions dipin ke SHA commit rilisnya.
 
 ### Diperbaiki
+- Sapaan beranda dan inisial avatar mengabaikan gelar: "Dr. Budi Santoso" disapa "Hai, Budi", bukan "Hai, Dr.".
 - Peminjam yang sedang check-in kini dapat melihat foto kondisi ruang dari pemakai sebelumnya (BR-11); sebelumnya dijawab 404.
 - Sesi tidak lagi berakhir bila respons refresh hilang karena koneksi putus: token yang baru dirotasi diterima sekali lagi dalam 30 detik (migrasi `000010`, kolom `refresh_tokens.rotated_at`), dan klien mencoba ulang sekali; hanya 401 yang mengakhiri sesi.
 - Pencarian di halaman Jadwal mencakup jam semua tipe ruang dan jam khusus ruang (misalnya Auditorium sampai 22:00), bukan 07:00–21:00 tetap.
