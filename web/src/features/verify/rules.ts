@@ -18,7 +18,6 @@ export const RANGE_LABELS: Record<RangeKey, string> = {
   month: '30 hari terakhir',
 }
 
-/** [from, to) of the chosen range in WIB days, ending with today (or with yesterday for "Kemarin"). */
 export function rangeFor(
   key: RangeKey,
   now: Date
@@ -37,7 +36,6 @@ export function rangeFor(
   }
 }
 
-/** Free filter of the loaded rows by room type; the API only filters by room and time. */
 export function filterByType(
   rows: readonly Checkout[],
   type: Checkout['room_type'] | undefined
@@ -45,7 +43,6 @@ export function filterByType(
   return type ? rows.filter((c) => c.room_type === type) : [...rows]
 }
 
-/** "Hari ini · 10:02", "Kemarin · 16:10", else "Jum, 16 Okt · 11:58". */
 export function whenLabel(value: string, now: Date): string {
   const day = toWibDate(value)
   const today = todayWib(now)

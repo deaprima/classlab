@@ -10,26 +10,20 @@ import (
 	"classlab/api/internal/seed"
 )
 
-// at builds an ISO 8601 timestamp in WIB, e.g. at("2026-10-20", "08:00").
 func at(date, hm string) string { return date + "T" + hm + ":00+07:00" }
 
-// All timestamps in these tests are in the future of the fixed test clock (2026-10-14 10:00 WIB).
-// 2026-10-19 is a Monday.
 const (
 	mon = "2026-10-19"
 	tue = "2026-10-20"
 	wed = "2026-10-21"
 )
 
-// Tokens by role. Authority depends on the room type (BR-10): TU approves KELAS, KALAB approves LAB, and ADMIN
-// manages rooms and schedules of every type but approves only the special rooms. approverToken picks the right one.
 func (e *env) adminToken() string { e.t.Helper(); return e.login(adminID).accessToken }
 func (e *env) tuToken() string    { e.t.Helper(); return e.login(tuID).accessToken }
 func (e *env) kalabToken() string { e.t.Helper(); return e.login(kalabID).accessToken }
 func (e *env) obToken() string    { e.t.Helper(); return e.login(obID).accessToken }
 func (e *env) orgToken() string   { e.t.Helper(); return e.login(orgID).accessToken }
 
-// approverToken returns the token of the role that approves the type of the room: TU for KELAS, KALAB for LAB.
 func (e *env) approverToken(roomID string) string {
 	e.t.Helper()
 	switch typ := e.roomTypeOf(roomID); typ {
@@ -38,7 +32,7 @@ func (e *env) approverToken(roomID string) string {
 	case "LAB":
 		return e.kalabToken()
 	default:
-		return e.tuToken() // special rooms: TU and ADMIN both approve
+		return e.tuToken()
 	}
 }
 
@@ -51,7 +45,6 @@ func (e *env) roomTypeOf(roomID string) string {
 	return typ
 }
 
-// insertRoom creates a room straight in the database, bypassing the API and its rules.
 func (e *env) insertRoom(code, typ string, capacity int) string {
 	e.t.Helper()
 	var id string
@@ -77,8 +70,8 @@ func (e *env) insertSchedule(roomID, title, start, end string) string {
 	return id
 }
 
-// insertScheduleUnguarded writes a schedule even over a live booking, as rows from before migration 000009 may
-// be, so the application's own re-checks stay tested. The guard trigger is off for this one transaction only.
+// insertScheduleUnguarded writes a schedule even over a live booking, as rows from before migration
+// 000009 may be, so the application's own re-checks stay tested.
 func (e *env) insertScheduleUnguarded(roomID, title, start, end string) {
 	e.t.Helper()
 	tx, err := e.pool.Begin(e.t.Context())
@@ -99,7 +92,6 @@ func (e *env) insertScheduleUnguarded(roomID, title, start, end string) {
 	}
 }
 
-// insertBooking writes a booking directly; the booking API arrives in phase 3.
 func (e *env) insertBooking(roomID, requester, status, purpose, start, end string) string {
 	e.t.Helper()
 	var id string
@@ -131,7 +123,6 @@ func (e *env) postSchedule(token, roomID, title, start, end string, extra map[st
 	return e.do("POST", "/api/v1/schedules", body, bearer(token))
 }
 
-// conflictKinds returns "KIND:status" for each entry of error.details.
 func conflictKinds(res response) []string {
 	var out []string
 	details, _ := res.json()["error"].(map[string]any)["details"].([]any)
@@ -158,9 +149,6 @@ func dataOf(res response) []any {
 
 var _ = http.StatusOK
 
-// insertUser creates an account straight in the database with the dev password and
-// must_change_password = false, so a test can log in as it without going through the first-login flow.
-// Accounts made through POST /users start with a temporary password and are blocked until it is changed.
 func (e *env) insertUser(identifier, name, role string) string {
 	e.t.Helper()
 	hasher := password.NewHasher(e.cfg.Argon2MemoryKiB, e.cfg.Argon2Iterations, e.cfg.Argon2Parallelism)
@@ -169,7 +157,7 @@ func (e *env) insertUser(identifier, name, role string) string {
 		e.t.Fatal(err)
 	}
 	var picName, picPhone *string
-	if role == "ORGANISASI" { // users_org_pic_check
+	if role == "ORGANISASI" {
 		n, p := "Penanggung Jawab", "081200000000"
 		picName, picPhone = &n, &p
 	}
@@ -184,8 +172,6 @@ func (e *env) insertUser(identifier, name, role string) string {
 	return id
 }
 
-// withAutoApproval restores the real AUTO_APPROVE_MAX_POINTS (1) that newEnv switches off, so that a KELAS
-// booking by a student without active violation points is approved at creation (BR-17).
 func withAutoApproval(c *config.Config) {
 	c.Business.AutoApproveMaxPoints = config.DefaultBusiness().AutoApproveMaxPoints
 }

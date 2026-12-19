@@ -115,7 +115,6 @@ describe('Audit Log', () => {
     await expect.element(detail.getByText('role: MAHASISWA')).toBeVisible()
     await expect.element(detail.getByText('role: OB')).toBeVisible()
     await expect.element(detail.getByText('10.12.4.21')).toBeVisible()
-    // The default range is the last 7 days.
     expect(requests[0].from).toBeTruthy()
     expect(requests[0].per_page).toBe(10)
   })

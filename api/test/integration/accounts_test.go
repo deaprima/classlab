@@ -11,7 +11,6 @@ import (
 	"classlab/api/internal/seed"
 )
 
-// Seed accounts (api/internal/seed/seed.go). The acct prefix keeps these names clear of other test files.
 const (
 	acctAdmin   = "197501012000011001"
 	acctTU      = "198203152008012002"
@@ -35,7 +34,6 @@ func (e *env) acctChangePassword(s session, current, next string) response {
 		bearer(s.accessToken), refreshCookie(s.refresh))
 }
 
-// acctInsertUser creates an account directly in the database with the seed password.
 func (e *env) acctInsertUser(identifier, role, name string, mustChange bool) string {
 	e.t.Helper()
 	var picName, picPhone *string
@@ -73,7 +71,6 @@ func TestChangePasswordReplacesThePasswordAndEndsOtherSessions(t *testing.T) {
 	if r := e.acctLogin(acctStudent, acctNewPassword); r.Code != http.StatusOK {
 		t.Errorf("new password: status %d, want 200", r.Code)
 	}
-	// The session that made the change survives; the other device is signed out.
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(elsewhere.refresh)); r.Code != http.StatusUnauthorized {
 		t.Errorf("other session refresh: status %d, want 401", r.Code)
 	}
@@ -107,7 +104,6 @@ func TestChangePasswordValidation(t *testing.T) {
 		}
 	}
 
-	// A refused change leaves the old password working.
 	if r := e.acctLogin(acctStudent, seed.DevPassword); r.Code != http.StatusOK {
 		t.Errorf("password changed by a refused request: login status %d", r.Code)
 	}
@@ -125,7 +121,6 @@ func TestChangePasswordGuessingIsRateLimited(t *testing.T) {
 			t.Fatalf("guess %d: %d, want 422", i+1, r.Code)
 		}
 	}
-	// The sixth attempt is refused even with the right password.
 	res := e.acctChangePassword(s, seed.DevPassword, acctNewPassword)
 	if res.Code != http.StatusTooManyRequests || res.Header().Get("Retry-After") == "" {
 		t.Errorf("sixth attempt: %d retry-after=%q, want 429 with Retry-After", res.Code, res.Header().Get("Retry-After"))
@@ -162,7 +157,6 @@ func TestTemporaryPasswordBlocksEverythingButPasswordChange(t *testing.T) {
 			t.Errorf("GET %s: %d %s, want 403 PASSWORD_CHANGE_REQUIRED", path, res.Code, res.errorCode())
 		}
 	}
-	// The three routes that stay open.
 	me := e.do("GET", "/api/v1/auth/me", nil, bearer(token))
 	mustStatus(t, me, http.StatusOK)
 	if me.json()["must_change_password"] != true {
@@ -219,7 +213,6 @@ func TestOrganisationAccountsNeedAContactPerson(t *testing.T) {
 		t.Errorf("created organisation = %v", ok.json())
 	}
 
-	// Contact person data belongs to organisations only; it is refused, not silently dropped.
 	res = e.do("POST", "/api/v1/users", map[string]any{
 		"org_unit_id": e.orgUnitID(), "identifier": "MHS-PIC", "name": "Mahasiswa", "password": "sementara-12345",
 		"role": "MAHASISWA", "pic_name": "Rizky",
@@ -228,7 +221,6 @@ func TestOrganisationAccountsNeedAContactPerson(t *testing.T) {
 		t.Errorf("student with pic_name: %d, want 422", res.Code)
 	}
 
-	// Email is optional, and two accounts without one do not collide.
 	for _, id := range []string{"NOEMAIL-1", "NOEMAIL-2"} {
 		mustStatus(t, e.do("POST", "/api/v1/users", map[string]any{
 			"org_unit_id": e.orgUnitID(), "identifier": id, "name": id, "password": "sementara-12345", "role": "MAHASISWA",
@@ -258,7 +250,6 @@ func TestTUManagesStudentAccountsOnly(t *testing.T) {
 		t.Errorf("TU creating an account: %d, want 403", res.Code)
 	}
 
-	// What TU may change on a student, and what it may not.
 	mustStatus(t, e.do("PATCH", "/api/v1/users/"+studentID, map[string]any{"name": "Nama Baru"}, tu), http.StatusOK)
 	for name, body := range map[string]map[string]any{
 		"role":                 {"role": "OB"},
@@ -280,7 +271,6 @@ func TestTUManagesStudentAccountsOnly(t *testing.T) {
 		t.Errorf("TU resetting an unknown account: %d, want 404", res.Code)
 	}
 
-	// Deactivation works and ends the student's sessions.
 	s := e.login("2021101002")
 	mustStatus(t, e.do("PATCH", "/api/v1/users/"+s.userID, map[string]any{"is_active": false}, tu), http.StatusOK)
 	if r := e.do("POST", "/api/v1/auth/refresh", nil, refreshCookie(s.refresh)); r.Code != http.StatusUnauthorized {
@@ -290,7 +280,6 @@ func TestTUManagesStudentAccountsOnly(t *testing.T) {
 		t.Errorf("deactivated student login: %d, want 401", r.Code)
 	}
 
-	// Other roles have no access to account management at all.
 	for _, ident := range []string{acctStudent, acctOB, acctKalab} {
 		if res := e.do("GET", "/api/v1/users", nil, bearer(e.login(ident).accessToken)); res.Code != http.StatusForbidden {
 			t.Errorf("%s listing users: %d, want 403", ident, res.Code)
@@ -325,7 +314,6 @@ func TestResetPasswordIssuesATemporaryPasswordOnce(t *testing.T) {
 		t.Errorf("session from before the reset: refresh %d, want 401", r.Code)
 	}
 
-	// The reset is recorded, but the password appears nowhere: not in the audit log, not in the logs.
 	if n := e.acctCountAudit("USER_PASSWORD_RESET"); n != 1 {
 		t.Errorf("USER_PASSWORD_RESET rows = %d, want 1", n)
 	}
@@ -344,8 +332,8 @@ func TestUserChangesAreAuditedWithTheirActorAndOrigin(t *testing.T) {
 	e := newEnv(t)
 	admin := bearer(e.login(acctAdmin).accessToken)
 	stu := e.userIDOf(acctStudent)
-	// The test clock is frozen, so every audit row would share one created_at; stepping it before each
-	// request keeps "latest" well defined.
+	// The test clock is frozen, so every audit row would share one created_at; stepping it before
+	// each request keeps "latest" well defined.
 	patch := func(body map[string]any) response {
 		e.t.Helper()
 		e.clock.Add(time.Second)
@@ -395,7 +383,6 @@ func TestUserChangesAreAuditedWithTheirActorAndOrigin(t *testing.T) {
 		t.Errorf("name change audited as %+v", l)
 	}
 
-	// One request that changes two things leaves one line for each, so either can be found by action.
 	before := e.acctCountAudit("USER_ROLE_CHANGED") + e.acctCountAudit("USER_DEACTIVATED")
 	mustStatus(t, patch(map[string]any{"role": "MAHASISWA", "is_active": false}), http.StatusOK)
 	if after := e.acctCountAudit("USER_ROLE_CHANGED") + e.acctCountAudit("USER_DEACTIVATED"); after != before+2 {
@@ -411,7 +398,6 @@ func TestAuditLineIsRolledBackWithItsChange(t *testing.T) {
 	mustStatus(t, e.do("PATCH", "/api/v1/users/"+a, map[string]any{"email": "sama@kampus.test"}, admin), http.StatusOK)
 	updates := e.acctCountAudit("USER_UPDATED")
 
-	// The second account cannot take an email that is already in use: the change fails and leaves no line.
 	res := e.do("PATCH", "/api/v1/users/"+b, map[string]any{"email": "sama@kampus.test"}, admin)
 	if res.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("duplicate email: %d, want 422", res.Code)
@@ -457,7 +443,6 @@ func TestAuditLogsAreReadOnlyAndAdminOnly(t *testing.T) {
 		t.Errorf("bad actor_id: %d, want 422", res.Code)
 	}
 
-	// Only administrators read it.
 	for _, ident := range []string{acctTU, acctKalab, acctOB, acctStudent} {
 		if res := e.do("GET", "/api/v1/audit-logs", nil, bearer(e.login(ident).accessToken)); res.Code != http.StatusForbidden {
 			t.Errorf("%s reading the audit log: %d, want 403", ident, res.Code)
@@ -467,7 +452,6 @@ func TestAuditLogsAreReadOnlyAndAdminOnly(t *testing.T) {
 		t.Errorf("anonymous audit log: %d, want 401", res.Code)
 	}
 
-	// The trigger refuses edits and deletes even for a connection with full rights.
 	for _, stmt := range []string{`UPDATE audit_logs SET action = 'X'`, `DELETE FROM audit_logs`} {
 		if _, err := e.pool.Exec(e.t.Context(), stmt); err == nil || !strings.Contains(err.Error(), "append-only") {
 			t.Errorf("%q: err = %v, want the append-only trigger", stmt, err)
@@ -483,7 +467,6 @@ func TestRoomAndScheduleWritesAreAuditedPerRoomType(t *testing.T) {
 		return map[string]any{"org_unit_id": e.orgUnitID(), "code": code, "name": "Ruang " + code, "type": typ, "capacity": 20}
 	}
 
-	// TU approves KELAS, so it may create one; KALAB approves LAB only.
 	created := e.do("POST", "/api/v1/rooms", room("AUD-T1", string(dbgen.RoomTypeKELAS)), tu)
 	mustStatus(t, created, http.StatusCreated)
 	if n := e.acctCountAudit("ROOM_CREATED"); n != 1 {
@@ -500,7 +483,6 @@ func TestRoomAndScheduleWritesAreAuditedPerRoomType(t *testing.T) {
 	}
 
 	id, _ := created.json()["id"].(string)
-	// The QR token never appears in the API representation of a room.
 	if strings.Contains(created.Body.String(), "qr_token") {
 		t.Errorf("room response exposes qr_token: %s", created.Body.String())
 	}
@@ -508,7 +490,6 @@ func TestRoomAndScheduleWritesAreAuditedPerRoomType(t *testing.T) {
 	if n := e.acctCountAudit("ROOM_UPDATED"); n != 1 {
 		t.Errorf("ROOM_UPDATED rows = %d, want 1", n)
 	}
-	// Moving a room to a type the actor does not manage is refused, and nothing is logged.
 	if res := e.do("PATCH", "/api/v1/rooms/"+id, map[string]any{"type": string(dbgen.RoomTypeLAB)}, tu); res.Code != http.StatusForbidden {
 		t.Errorf("TU moving a room to LAB: %d, want 403", res.Code)
 	}
@@ -520,7 +501,6 @@ func TestRoomAndScheduleWritesAreAuditedPerRoomType(t *testing.T) {
 		t.Errorf("ROOM_DELETED rows = %d, want 1", n)
 	}
 
-	// The stored QR token is long and random; only the managers' QR endpoint (Phase 5) will ever return it.
 	var tokenLen int
 	if err := e.pool.QueryRow(e.t.Context(), `SELECT length(qr_token) FROM rooms WHERE id = $1`, id).Scan(&tokenLen); err != nil || tokenLen != 43 {
 		t.Errorf("qr_token length = %d (%v), want 43 (32 bytes, base64url)", tokenLen, err)
@@ -550,7 +530,6 @@ func TestScheduleWritesFollowTheRoomTypeAuthority(t *testing.T) {
 	if res := e.do("POST", "/api/v1/schedules", slot(kelas, tue), kalab); res.Code != http.StatusForbidden {
 		t.Errorf("KALAB scheduling a KELAS: %d, want 403", res.Code)
 	}
-	// Administrators manage every type, even those they do not approve.
 	mustStatus(t, e.do("POST", "/api/v1/schedules", slot(kelas, wed), admin), http.StatusCreated)
 	mustStatus(t, e.do("POST", "/api/v1/schedules", slot(lab, wed), admin), http.StatusCreated)
 	if n := e.acctCountAudit("SCHEDULE_CREATED"); n != 4 {

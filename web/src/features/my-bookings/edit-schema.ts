@@ -43,7 +43,6 @@ const baseSchema = z.object({
 
 export type EditFormValues = z.input<typeof baseSchema>
 
-/** The form starts from what the booking is now. */
 export function editDefaults(booking: Booking): EditFormValues {
   return {
     date: toWibDate(booking.start_at),
@@ -55,11 +54,6 @@ export function editDefaults(booking: Booking): EditFormValues {
   }
 }
 
-/**
- * The same rules as a new request for the one date (slot step, policy limits, room hours, not in
- * the past) plus the headcount limits. The room cannot change, so it comes from the booking. The
- * server re-checks everything, including the cutoff before the start.
- */
 export function createEditSchema(ctx: {
   room: Room
   policy?: RoomTypePolicy
@@ -96,10 +90,6 @@ export function createEditSchema(ctx: {
   })
 }
 
-/**
- * Only what changed goes to the API (`PATCH` changes the fields it receives). Null when nothing
- * changed, so the dialog can say so instead of sending an empty request.
- */
 export function toEditRequest(
   booking: Booking,
   v: EditFormValues
@@ -119,12 +109,10 @@ export function toEditRequest(
   if (participants !== '' && participants !== before.participants) {
     body.participants = Number(participants)
   }
-  // An empty string removes the note (the API's way of clearing it).
   if (v.notes.trim() !== before.notes) body.notes = v.notes.trim()
   return Object.keys(body).length > 0 ? body : null
 }
 
-/** API field -> form field, for 422 details. */
 export const EDIT_FIELD_MAP = {
   start_at: 'start_time',
   end_at: 'end_time',

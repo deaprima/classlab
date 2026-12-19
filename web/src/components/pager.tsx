@@ -2,7 +2,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { type PaginationMeta } from '@/lib/api-types'
 import { Button } from '@/components/ui/button'
 
-/** Previous/next controls for the API's `{ page, per_page, total }` lists. */
 export function Pager({
   meta,
   onPageChange,

@@ -1,5 +1,5 @@
-// The theme choice is a per-browser convenience, so storage can fail (private window, blocked site
-// data) without breaking the page: every access is guarded and falls back to "system".
+// Storage can fail (private window, blocked site data), so every access is
+// guarded.
 
 export type Theme = 'dark' | 'light' | 'system'
 

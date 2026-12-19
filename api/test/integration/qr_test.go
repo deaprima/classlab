@@ -28,7 +28,6 @@ func TestRoomQR(t *testing.T) {
 	if body["qr_token"] != token || len(token) < 32 {
 		t.Errorf("qr_token = %v; want the stored token of %d characters", body["qr_token"], len(token))
 	}
-	// The QR encodes <frontend>/check-in?room=<code>&t=<token>; the frontend is the first CORS origin.
 	u, err := url.Parse(body["url"].(string))
 	if err != nil || u.Scheme+"://"+u.Host != "http://localhost:5173" || u.Path != "/check-in" ||
 		u.Query().Get("room") != code || u.Query().Get("t") != token {
@@ -38,7 +37,6 @@ func TestRoomQR(t *testing.T) {
 		t.Errorf("Cache-Control = %q; want no-store", res.Header().Get("Cache-Control"))
 	}
 
-	// A missing room is 404 for a manager; the token never shows in the ordinary room payloads.
 	if res := e.getQR(e.tuToken(), "00000000-0000-4000-8000-000000000000"); res.Code != http.StatusNotFound {
 		t.Errorf("missing room: %d; want 404", res.Code)
 	}
@@ -73,7 +71,6 @@ func TestRotateQR(t *testing.T) {
 	}
 	mustStatus(t, e.getQR(e.adminToken(), room), http.StatusOK)
 
-	// The old token stops working at once; the new one works.
 	code, _ := e.roomQR(room)
 	student := e.login(mahasiswaA).accessToken
 	if res := e.checkIn(student, code, oldToken); res.Code != http.StatusUnprocessableEntity || res.errorCode() != "QR_INVALID" {
@@ -81,7 +78,6 @@ func TestRotateQR(t *testing.T) {
 	}
 	mustStatus(t, e.checkIn(student, code, newToken), http.StatusOK)
 
-	// Rotating is audited, and neither token reaches the audit log or the server log (BR-25).
 	var action, entity string
 	var entityID *string
 	if err := e.pool.QueryRow(t.Context(),
@@ -101,10 +97,9 @@ func TestRotateQR(t *testing.T) {
 	}
 }
 
-// Whoever may not manage the type cannot read or rotate its QR, and a refused rotation changes nothing.
 func TestRotateQRByAnOutsiderChangesNothing(t *testing.T) {
 	e := newEnv(t)
-	room := e.freshRoom() // KELAS: managed by TU and ADMIN
+	room := e.freshRoom()
 	_, before := e.roomQR(room)
 
 	for name, tok := range map[string]string{"KALAB": e.kalabToken(), "OB": e.obToken(), "MAHASISWA": e.login(mahasiswaA).accessToken, "ORGANISASI": e.orgToken()} {

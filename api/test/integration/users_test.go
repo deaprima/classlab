@@ -52,7 +52,6 @@ func TestCreateUser(t *testing.T) {
 	if u["identifier"] != "2022202001" || u["role"] != "MAHASISWA" || u["is_active"] != true {
 		t.Errorf("unexpected user: %v", u)
 	}
-	// The password the administrator chose is temporary: the owner must replace it at first login (BR-24).
 	if u["must_change_password"] != true {
 		t.Errorf("must_change_password = %v; want true for an account made by an administrator", u["must_change_password"])
 	}
@@ -70,13 +69,11 @@ func TestCreateUser(t *testing.T) {
 		t.Errorf("password not stored as argon2id: %q", hash)
 	}
 
-	// The new account can sign in with the password it was created with.
 	login := e.do("POST", "/api/v1/auth/login", map[string]string{"identifier": "2022202001", "password": "password-baru-1"})
 	if login.Code != http.StatusOK {
 		t.Errorf("new user login: %d", login.Code)
 	}
 
-	// An organisation account carries its contact person (BR-18).
 	org := e.newUserBody("HIMA-SI")
 	org["role"] = "ORGANISASI"
 	org["pic_name"] = "Rizky Maulana"
@@ -128,7 +125,6 @@ func TestCreateUserValidation(t *testing.T) {
 		}
 	}
 
-	// Several problems are reported together, not one at a time.
 	res := post(func(b map[string]any) { b["email"] = "x"; b["password"] = "y" })
 	if f := fieldsOf(res); !f["email"] || !f["password"] {
 		t.Errorf("expected both email and password errors, got %v", f)
@@ -180,7 +176,6 @@ func TestListUsers(t *testing.T) {
 	if data, _, _ = get("?q=kalab@"); len(data) != 1 {
 		t.Errorf("q matches email: %d items; want 1", len(data))
 	}
-	// LIKE wildcards in user input must be literal, not "match everything".
 	if data, _, _ = get("?q=%25"); len(data) != 0 {
 		t.Errorf("q=%% matched %d users; wildcards must be escaped", len(data))
 	}
@@ -220,7 +215,6 @@ func TestUpdateUser(t *testing.T) {
 		t.Errorf("unexpected user: %v", u)
 	}
 
-	// A role change applies to tokens that are already issued.
 	if r := e.do("GET", "/api/v1/users", nil, bearer(target.accessToken)); r.Code != http.StatusForbidden {
 		t.Errorf("former role should not matter and OB must be forbidden: %d", r.Code)
 	}
@@ -250,7 +244,6 @@ func TestUpdateUserErrors(t *testing.T) {
 		t.Errorf("identifier is immutable and not in the contract: %d; want 400", r.Code)
 	}
 
-	// Lockout guards.
 	if r := e.do("PATCH", "/api/v1/users/"+admin.userID, map[string]any{"is_active": false}, b); r.Code != http.StatusUnprocessableEntity {
 		t.Errorf("self-deactivation: %d; want 422", r.Code)
 	}
@@ -261,7 +254,6 @@ func TestUpdateUserErrors(t *testing.T) {
 		t.Errorf("a no-op role change on yourself is fine: %d", r.Code)
 	}
 
-	// Uniqueness is enforced on update too.
 	other := e.login(mahasiswaB)
 	if r := e.do("PATCH", "/api/v1/users/"+other.userID, map[string]any{"email": "andi@classlab.test"}, b); r.Code != http.StatusUnprocessableEntity || !fieldsOf(r)["email"] {
 		t.Errorf("duplicate email on update: %d %s", r.Code, r.Body.String())
@@ -288,22 +280,17 @@ func TestDeactivatingUserEndsTheirSessions(t *testing.T) {
 		t.Errorf("login after deactivation: %d; want 401", r.Code)
 	}
 
-	// Reactivating restores login.
 	e.do("PATCH", "/api/v1/users/"+victim.userID, map[string]any{"is_active": true}, bearer(admin.accessToken))
 	if r := e.do("POST", "/api/v1/auth/login", map[string]string{"identifier": mahasiswaA, "password": seed.DevPassword}); r.Code != http.StatusOK {
 		t.Errorf("login after reactivation: %d; want 200", r.Code)
 	}
 }
 
-// PATCH /users no longer takes a password (BR-24). An administrator, or a TU for a student, issues a
-// temporary one through POST /users/{id}/reset-password instead; that ends the account's sessions,
-// replaces the password and forces a change at the next login.
 func TestPasswordResetEndsSessionsAndSwitchesPassword(t *testing.T) {
 	e := newEnv(t)
 	admin := e.login(adminID)
 	victim := e.login(mahasiswaA)
 
-	// The old way is gone, and the refused request changes nothing.
 	if r := e.do("PATCH", "/api/v1/users/"+victim.userID, map[string]any{"password": "reset-password-9"}, bearer(admin.accessToken)); r.Code != http.StatusBadRequest {
 		t.Errorf("PATCH with a password: %d; want 400 (unknown field)", r.Code)
 	}

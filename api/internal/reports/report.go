@@ -1,5 +1,5 @@
-// Package reports handles damage reports for rooms: creation with an optional photo, and the
-// BARU -> DITERIMA -> DIPROSES -> SELESAI lifecycle with its append-only history (BR-08).
+// Package reports handles damage reports and their BARU -> DITERIMA -> DIPROSES -> SELESAI
+// lifecycle (BR-08).
 package reports
 
 import (
@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Reporter is the person who filed the report, as shown to handlers.
 type Reporter struct {
 	ID         uuid.UUID `json:"id"`
 	Identifier string    `json:"identifier"`
@@ -20,20 +19,18 @@ type Reporter struct {
 }
 
 type Report struct {
-	ID          uuid.UUID  `json:"id"`
-	RoomID      uuid.UUID  `json:"room_id"`
-	Room        rooms.Room `json:"room"`
-	ReporterID  uuid.UUID  `json:"reporter_id"`
-	Reporter    Reporter   `json:"reporter"`
-	Description string     `json:"description"`
-	// AttachmentID is the photo, opened through GET /attachments/{id} by those allowed to see the report.
+	ID           uuid.UUID  `json:"id"`
+	RoomID       uuid.UUID  `json:"room_id"`
+	Room         rooms.Room `json:"room"`
+	ReporterID   uuid.UUID  `json:"reporter_id"`
+	Reporter     Reporter   `json:"reporter"`
+	Description  string     `json:"description"`
 	AttachmentID *uuid.UUID `json:"attachment_id"`
 	Status       string     `json:"status"`
 	HandledBy    *uuid.UUID `json:"handled_by,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
 }
 
-// Detail is a report together with its history, for GET /reports/{id}.
 type Detail struct {
 	Report
 	Events []Event `json:"events"`

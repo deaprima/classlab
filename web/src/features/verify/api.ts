@@ -12,7 +12,6 @@ type CheckoutQuery = {
   room_id?: string
 }
 
-/** Checkouts in [from, to), newest first (OB, TU, KALAB, ADMIN; the server scopes TU and KALAB to their types). */
 export function useCheckouts(query: CheckoutQuery) {
   return useQuery({
     queryKey: ['checkouts', 'list', query] as const,
@@ -22,10 +21,6 @@ export function useCheckouts(query: CheckoutQuery) {
   })
 }
 
-/**
- * The photo of how a room was left. It sits behind the bearer token, so it is fetched as a blob.
- * Photos are deleted by the retention policy; the API then answers 410 and `error` says so.
- */
 export function useCheckoutPhoto(attachmentId: string) {
   const blob = useQuery({
     queryKey: ['attachments', 'checkout', attachmentId] as const,

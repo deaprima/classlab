@@ -3,7 +3,7 @@ SELECT id, org_unit_id, code, name, type, capacity, facilities, is_active, delet
 FROM rooms
 WHERE id = $1 AND deleted_at IS NULL;
 
--- Every write that touches a room's bookings or schedules takes this lock first (brief 4.4).
+-- Every write to a room's bookings or schedules takes this lock first.
 -- name: LockRoom :one
 SELECT id, org_unit_id, code, name, type, capacity, facilities, is_active, deleted_at, created_at, updated_at, open_time, close_time
 FROM rooms
@@ -50,7 +50,6 @@ UPDATE rooms SET
   capacity   = COALESCE(sqlc.narg(capacity)::int, capacity),
   facilities = COALESCE(sqlc.narg(facilities)::text[], facilities),
   is_active  = COALESCE(sqlc.narg(is_active)::boolean, is_active),
-  -- clear_operating_hours puts the room back on the type's default hours (BR-29).
   open_time  = CASE WHEN sqlc.arg(clear_operating_hours)::boolean THEN NULL ELSE COALESCE(sqlc.narg(open_time)::time, open_time) END,
   close_time = CASE WHEN sqlc.arg(clear_operating_hours)::boolean THEN NULL ELSE COALESCE(sqlc.narg(close_time)::time, close_time) END,
   updated_at = sqlc.arg(updated_at)
@@ -61,7 +60,6 @@ RETURNING id, org_unit_id, code, name, type, capacity, facilities, is_active, de
 UPDATE rooms SET deleted_at = $2, is_active = false, updated_at = $2
 WHERE id = $1 AND deleted_at IS NULL;
 
--- BR-07: a room cannot be deleted while it still has a pending or approved booking that has not ended.
 -- name: CountLiveBookingsForRoom :one
 SELECT count(*)
 FROM bookings

@@ -13,7 +13,6 @@ import { useDataUrl } from '@/hooks/use-data-url'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
-/** Longest side of the exported photo; keeps uploads small without hurting legibility. */
 const MAX_SIDE = 1280
 const JPEG_QUALITY = 0.8
 
@@ -75,20 +74,12 @@ function toJpeg(video: HTMLVideoElement): Promise<Blob | null> {
 }
 
 type CameraCaptureProps = {
-  /** Called with the photo once the user accepts it ("Gunakan foto"). */
   onCapture: (photo: Blob) => void
-  /** Called when the user backs out of the live camera or the review. */
   onCancel?: () => void
   className?: string
 }
 
-/**
- * Takes one photo with the device camera (brief 7.3). The camera starts only after a tap, every
- * track is stopped when the photo is taken, cancelled or the component unmounts, and the result
- * stays an in-memory Blob. Where `getUserMedia` is missing (plain HTTP, old browsers) a native
- * `<input capture>` stands in. This is a UX guard, not proof of origin: the server never trusts
- * the client (BR-16).
- */
+// A UX guard, not proof of origin: the server never trusts the client (BR-16).
 export function CameraCapture({
   onCapture,
   onCancel,
@@ -98,11 +89,11 @@ export function CameraCapture({
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [facing, setFacing] = useState<Facing>('environment')
   const [canSwitch, setCanSwitch] = useState(false)
-  // The stream opens before its first frame arrives; until then there is nothing to capture.
   const [hasFrame, setHasFrame] = useState(false)
   const streamRef = useRef<MediaStream | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
-  // Bumped on every start/stop, so a getUserMedia that resolves late can tell it was abandoned.
+  // Bumped on every start/stop, so a getUserMedia that resolves late can tell
+  // it was abandoned.
   const attempt = useRef(0)
 
   const stop = useCallback(() => {
@@ -111,7 +102,6 @@ export function CameraCapture({
     streamRef.current = null
   }, [])
 
-  // Unmounting must always release the camera.
   useEffect(() => stop, [stop])
 
   const start = useCallback(
@@ -145,7 +135,6 @@ export function CameraCapture({
     [stop]
   )
 
-  // Hand the stream to the <video> once it is on screen.
   const showing = status.kind === 'live'
   useEffect(() => {
     const video = videoRef.current
@@ -154,7 +143,6 @@ export function CameraCapture({
     video.play().catch(() => {})
   }, [showing])
 
-  // A hidden tab may lose the camera anyway; release it and ask to open it again.
   useEffect(() => {
     if (!showing) return
     const onHide = () => {
@@ -309,7 +297,6 @@ function FileFallback({ onPick }: { onPick: (file: File) => void }) {
         <label>
           <Camera />
           Ambil foto
-          {/* `capture` opens the camera app on phones instead of the gallery. */}
           <input
             type='file'
             accept='image/*'

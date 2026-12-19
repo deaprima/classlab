@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// seedWeeks is how many weeks of the sample timetable are created, starting from the current week.
 const seedWeeks = 16
 
 type roomSeed struct {
@@ -23,7 +22,6 @@ type roomSeed struct {
 	Facilities []string
 }
 
-// Codes read building.floor.room: A10.03.02 is the second room on the third floor of building A10.
 var roomSeeds = []roomSeed{
 	{"A10.01.01", "Ruang Kelas 101", dbgen.RoomTypeKELAS, 40, []string{"Proyektor", "AC", "Whiteboard"}},
 	{"A10.01.02", "Ruang Kelas 102", dbgen.RoomTypeKELAS, 40, []string{"Proyektor", "AC", "Whiteboard"}},
@@ -60,7 +58,6 @@ var timetable = []classSeed{
 	{"A10.03.03", time.Friday, "13:00", "15:30", "Desain Antarmuka (Praktikum)"},
 }
 
-// seedRooms creates the sample rooms and a weekly timetable. Both steps skip what already exists.
 func seedRooms(ctx context.Context, q *dbgen.Queries, unitID, createdBy uuid.UUID, now time.Time) (newRooms, newSchedules int, err error) {
 	for _, r := range roomSeeds {
 		token, err := rooms.NewQRToken()
@@ -86,7 +83,6 @@ func seedRooms(ctx context.Context, q *dbgen.Queries, unitID, createdBy uuid.UUI
 		ids[r.Code] = row.ID
 	}
 
-	// Monday of the current week in WIB.
 	today := clock.ToWIB(now)
 	weekStart := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, clock.WIB)
 	weekStart = weekStart.AddDate(0, 0, -((int(weekStart.Weekday()) + 6) % 7))

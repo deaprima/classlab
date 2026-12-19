@@ -6,13 +6,8 @@ export const CHECKOUT_NOTE_MAX = 2000
 const CHECK_IN_PATH = '/check-in'
 const QR_FIELD_MAX = 128
 
-/**
- * Reads the room code and token out of what a door QR encodes (`<frontend>/check-in?room=&t=`).
- * Only those two values are taken: the in-app scanner never follows the scanned address, so a QR
- * from anywhere else cannot send the person away from the app. The origin is not compared because
- * the QR is printed with the server's configured frontend address, which may differ from the one
- * the person is on (a tunnel, a LAN name).
- */
+// The scanned address is never followed, so a foreign QR cannot send the person
+// away from the app.
 export function parseCheckInQr(
   text: string
 ): { room: string; token: string } | null {
@@ -36,18 +31,14 @@ export const CONDITION_LABELS: Record<CheckoutCondition, string> = {
   ADA_MASALAH: 'Ada kerusakan',
 }
 
-/** Why a check-in did not go through, in the four cases the Figma frames show. */
 type CheckInProblem =
   | { kind: 'qr-invalid' }
   | { kind: 'outside-window'; opensAt: string; closesAt: string }
-  /** Nothing approved for this person in this room right now (someone else's booking, or none). */
   | { kind: 'not-owner' }
   | { kind: 'other'; message: string }
 
-/**
- * `next_window` arrives as two field/message pairs: the person has a later
- * booking in this room, so the problem is the time, not the room.
- */
+// `next_window` arrives as two field/message pairs: the person has a later
+// booking in this room, so the problem is the time, not the room.
 export function classifyCheckInError(error: unknown): CheckInProblem {
   const apiError = getApiError(error)
   if (apiError?.code === 'QR_INVALID') return { kind: 'qr-invalid' }
@@ -73,7 +64,6 @@ export type CheckoutErrors = Partial<
   Record<'condition' | 'note' | 'photo', string>
 >
 
-/** Mirrors the server's rules (BR-12) so the user hears about a gap before the upload. */
 export function validateCheckout(draft: CheckoutDraft): CheckoutErrors {
   const errors: CheckoutErrors = {}
   if (!draft.condition) errors.condition = 'Pilih kondisi ruang.'

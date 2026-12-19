@@ -34,10 +34,6 @@ export function useReport(id: string | undefined) {
   })
 }
 
-/**
- * The photo lives outside the webroot and needs the bearer token, so an
- * <img src> cannot load it directly. It is fetched as a blob and shown as a data URL.
- */
 export function useReportPhoto(
   report: Pick<DamageReport, 'attachment_id'> | undefined
 ) {
@@ -77,7 +73,6 @@ export function useCreateReport(options: {
       form.append('room_id', input.room_id)
       form.append('description', input.description)
       if (input.photo) form.append('photo', input.photo)
-      // axios sets the multipart boundary itself for FormData.
       return (await api.post<DamageReport>('/reports', form)).data
     },
     onSuccess: (report) => {

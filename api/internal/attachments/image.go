@@ -1,7 +1,4 @@
-// Package attachments stores the files people upload: letters (PDF or image) and photos (check-out and
-// damage reports). Every file is checked by its magic bytes, images are decoded and written again as
-// JPEG so metadata and any payload hidden in the original are gone, and a file is served only through an
-// endpoint that decides who may open it (brief BR-16, BR-19).
+// Package attachments stores uploaded letters and photos.
 package attachments
 
 import (
@@ -21,25 +18,17 @@ import (
 )
 
 const (
-	// maxImageSide is the longest side kept after processing (BR-16).
-	maxImageSide = 1600
-	// maxDecodePixels refuses a small file that expands into a huge bitmap (a "decompression bomb")
-	// before it is decoded. 40 megapixels is above any phone camera.
+	maxImageSide    = 1600
 	maxDecodePixels = 40_000_000
 	jpegQuality     = 85
 )
 
 var (
-	// ErrNotImage means the bytes are not a JPEG, PNG or WebP.
-	ErrNotImage = errors.New("not a supported image")
-	// ErrBrokenImage means the file claims to be an image but cannot be decoded.
-	ErrBrokenImage = errors.New("malformed image")
-	// ErrImageTooLarge means the picture has more pixels than we are willing to decode.
+	ErrNotImage      = errors.New("not a supported image")
+	ErrBrokenImage   = errors.New("malformed image")
 	ErrImageTooLarge = errors.New("image has too many pixels")
 )
 
-// isImage recognises JPEG, PNG and WebP by their first bytes; the name and content type a client sends
-// are never trusted.
 func isImage(head []byte) bool {
 	switch {
 	case bytes.HasPrefix(head, []byte{0xFF, 0xD8, 0xFF}):
@@ -52,14 +41,9 @@ func isImage(head []byte) bool {
 	return false
 }
 
-// isPDF reports whether data starts like a PDF. That is all that is checked: the file is stored as it
-// came and never parsed, rendered or executed on the server (BR-19).
+// isPDF checks the signature only: a PDF is stored as sent and never parsed on the server (BR-19).
 func isPDF(head []byte) bool { return bytes.HasPrefix(head, []byte("%PDF-")) }
 
-// processImage turns an uploaded picture into a JPEG with its longest side at most maxImageSide:
-// decode, shrink, apply the EXIF orientation to the pixels, flatten transparency on white, encode.
-// Nothing of the original container survives, so EXIF (including the GPS position), XMP, comments and
-// trailing bytes are gone.
 func processImage(data []byte) ([]byte, error) {
 	if !isImage(data) {
 		return nil, ErrNotImage
@@ -76,7 +60,6 @@ func processImage(data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %v", ErrBrokenImage, err)
 	}
 
-	// Shrink first: orienting and flattening then work on at most 2.5 megapixels.
 	src = shrink(src)
 	if o := jpegOrientation(data); o > 1 {
 		src = orient(src, o)
@@ -94,7 +77,6 @@ func processImage(data []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// shrink scales the picture down so its longest side is at most maxImageSide; smaller pictures are not enlarged.
 func shrink(src image.Image) image.Image {
 	b := src.Bounds()
 	longest := max(b.Dx(), b.Dy())
@@ -109,9 +91,7 @@ func shrink(src image.Image) image.Image {
 	return dst
 }
 
-// orient moves the pixels as the EXIF orientation value (2 to 8) says, so the picture is upright without
-// the tag. Go's JPEG decoder ignores the tag, and re-encoding drops it, so without this a photo taken with
-// the phone held upright would be stored on its side.
+// orient applies the EXIF orientation to the pixels, because re-encoding drops the tag.
 func orient(src image.Image, o int) image.Image {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
@@ -147,8 +127,6 @@ func orient(src image.Image, o int) image.Image {
 	return dst
 }
 
-// jpegOrientation finds the EXIF orientation of a JPEG, or 0 when the file is not a JPEG or has none.
-// It only reads framing and never trusts a length beyond the data it was given.
 func jpegOrientation(data []byte) int {
 	if len(data) < 4 || data[0] != 0xFF || data[1] != 0xD8 {
 		return 0
@@ -159,7 +137,7 @@ func jpegOrientation(data []byte) int {
 			return 0
 		}
 		marker := data[i+1]
-		if marker == 0xFF { // fill byte
+		if marker == 0xFF {
 			i++
 			continue
 		}
@@ -180,7 +158,6 @@ func jpegOrientation(data []byte) int {
 	return 0
 }
 
-// exifOrientation reads the orientation (1-8) from an APP1 payload, or 0 if it is not EXIF or has none.
 func exifOrientation(payload []byte) int {
 	const header = "Exif\x00\x00"
 	if !bytes.HasPrefix(payload, []byte(header)) {
@@ -213,7 +190,6 @@ func exifOrientation(payload []byte) int {
 			return 0
 		}
 		entry := tiff[at : at+12]
-		// tag 0x0112, type SHORT (3), count 1: the value sits in the first two bytes of the value field.
 		if order.Uint16(entry[0:2]) == 0x0112 && order.Uint16(entry[2:4]) == 3 && order.Uint32(entry[4:8]) == 1 {
 			if v := int(order.Uint16(entry[8:10])); v >= 1 && v <= 8 {
 				return v

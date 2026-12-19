@@ -56,7 +56,6 @@ describe('placeInColumn', () => {
   })
 
   it('puts an item on the 30-minute rows of its time', () => {
-    // 08:00-10:00 WIB: rows 2 to 6 on a board that opens at 07:00.
     const [placed] = placeInColumn(
       [item('2026-10-22T08:00:00+07:00', '2026-10-22T10:00:00+07:00')],
       '2026-10-22',
@@ -80,7 +79,6 @@ describe('currentRow', () => {
   const hours = { open: '07:00', close: '21:00' }
 
   it('finds the row of now on the board day', () => {
-    // 09:10 WIB is in the row of 09:00, the fifth after 07:00.
     expect(
       currentRow(new Date('2026-10-22T02:10:00Z'), '2026-10-22', hours)
     ).toBe(4)

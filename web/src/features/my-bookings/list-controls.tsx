@@ -10,7 +10,6 @@ import { ROOM_TYPES, ROOM_TYPE_LABELS } from '@/features/rooms/labels'
 
 const ALL = 'ALL'
 
-/** "Semua tipe" plus the five room types. */
 export function RoomTypeFilter({
   value,
   onChange,

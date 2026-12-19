@@ -98,7 +98,6 @@ describe('admin dialogs', () => {
     await userEvent.fill(screen.getByLabelText('Kode'), 'LAB-5')
     await userEvent.fill(screen.getByLabelText('Nama'), 'Lab Malam')
     await userEvent.fill(screen.getByLabelText('Kapasitas'), '20')
-    // Early hours, so the options sit inside the small test viewport.
     await userEvent.click(screen.getByLabelText('Buka (khusus)'))
     await userEvent.click(screen.getByRole('option', { name: '01:00' }))
     await userEvent.click(screen.getByLabelText('Tutup (khusus)'))

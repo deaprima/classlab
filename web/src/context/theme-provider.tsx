@@ -4,7 +4,6 @@ import { readTheme, writeTheme, type Theme } from '@/lib/theme-storage'
 type ResolvedTheme = Exclude<Theme, 'system'>
 
 const DEFAULT_THEME: Theme = 'system'
-// theme-color of the browser chrome: bg/canvas of each mode.
 const THEME_COLORS: Record<ResolvedTheme, string> = {
   light: '#ededec',
   dark: '#0a0a0a',
@@ -37,7 +36,6 @@ const systemTheme = (): ResolvedTheme =>
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const [theme, _setTheme] = useState<Theme>(readTheme)
-  // Follows the OS while the choice is "system".
   const [system, setSystem] = useState<ResolvedTheme>(systemTheme)
 
   const resolvedTheme: ResolvedTheme = theme === 'system' ? system : theme

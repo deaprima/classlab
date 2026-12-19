@@ -17,7 +17,6 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// List serves GET /audit-logs. It is read-only: the log has no write or delete endpoint.
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.PrincipalFrom(r.Context())
 

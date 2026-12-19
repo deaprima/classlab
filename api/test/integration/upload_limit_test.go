@@ -8,8 +8,6 @@ import (
 	"classlab/api/internal/config"
 )
 
-// One user gets UploadsPerMinute files a minute across every upload route; the next one is turned away
-// before its body is read, and nobody else is held back.
 func TestUploadsAreRateLimitedPerUser(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) { c.Business.UploadsPerMinute = 2 })
 	a := e.login(mahasiswaA).accessToken
@@ -32,7 +30,6 @@ func TestUploadsAreRateLimitedPerUser(t *testing.T) {
 		t.Fatalf("a rejected upload left %d new file(s) behind", n-stored)
 	}
 
-	// Another student, and the same student's ordinary requests, are not affected.
 	mustStatus(t, e.uploadLetter(b, "LETTER", pdfBytes()), http.StatusCreated)
 	mustStatus(t, e.do("GET", "/api/v1/attachments", nil, bearer(a)), http.StatusOK)
 
@@ -40,8 +37,6 @@ func TestUploadsAreRateLimitedPerUser(t *testing.T) {
 	mustStatus(t, e.uploadLetter(a, "LETTER", pdfBytes()), http.StatusCreated)
 }
 
-// Imports have a budget of their own, previews are free, and the free preview is not a way around the limit
-// of the routes that do not know about it.
 func TestImportsHaveTheirOwnBudgetAndPreviewsAreFree(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) {
 		c.Business.ImportsPerMinute = 2
@@ -59,10 +54,8 @@ func TestImportsHaveTheirOwnBudgetAndPreviewsAreFree(t *testing.T) {
 	}
 	mustStatus(t, e.importApply(tu, importCSV, importSemester, "bukan-hash"), http.StatusTooManyRequests)
 
-	// The imports budget is separate from the letters-and-photos one: TU's imports used none of it.
 	student := e.login(mahasiswaA).accessToken
 	mustStatus(t, e.uploadLetter(student, "LETTER", pdfBytes()), http.StatusCreated)
-	// ...and ?dry_run=true on a route that is not an import is counted like any other upload.
 	res := e.multipartPost("/api/v1/attachments?dry_run=true", student, map[string]string{"kind": "LETTER"}, pdfBytes())
 	mustStatus(t, res, http.StatusTooManyRequests)
 }

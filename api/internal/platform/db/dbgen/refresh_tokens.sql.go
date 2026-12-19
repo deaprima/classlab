@@ -41,7 +41,6 @@ const deleteExpiredRefreshTokens = `-- name: DeleteExpiredRefreshTokens :execrow
 DELETE FROM refresh_tokens WHERE expires_at < $1
 `
 
-// Expired tokens can no longer be used, so keeping them only grows the table.
 func (q *Queries) DeleteExpiredRefreshTokens(ctx context.Context, expiresAt time.Time) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteExpiredRefreshTokens, expiresAt)
 	if err != nil {
@@ -86,7 +85,6 @@ type GetRefreshTokenForUpdateRow struct {
 	RotatedAt pgtype.Timestamptz `json:"rotated_at"`
 }
 
-// Row lock serialises concurrent refreshes of the same token so only one can rotate it.
 func (q *Queries) GetRefreshTokenForUpdate(ctx context.Context, tokenHash string) (GetRefreshTokenForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, getRefreshTokenForUpdate, tokenHash)
 	var i GetRefreshTokenForUpdateRow
@@ -165,8 +163,7 @@ type RevokeUserTokensExceptFamilyOfParams struct {
 	TokenHash string             `json:"token_hash"`
 }
 
-// After a password change every session except the one making the change ends. With no matching
-// token_hash the subquery is NULL and every session is revoked.
+// Without a matching token_hash the subquery is NULL and every session is revoked.
 func (q *Queries) RevokeUserTokensExceptFamilyOf(ctx context.Context, arg RevokeUserTokensExceptFamilyOfParams) error {
 	_, err := q.db.Exec(ctx, revokeUserTokensExceptFamilyOf, arg.RevokedAt, arg.UserID, arg.TokenHash)
 	return err
@@ -182,9 +179,7 @@ type RotateRefreshTokenFamilyParams struct {
 	FamilyID  uuid.UUID          `json:"family_id"`
 }
 
-// A rotation replaces every live token of the family, not only the one presented: normally that is the only
-// live one, but after a refresh inside the reuse grace (auth.Service.Refresh) the successor that was handed
-// out and lost is live too, and only the newest token may stay usable.
+// Also revokes a successor that was handed out inside the reuse grace but lost.
 func (q *Queries) RotateRefreshTokenFamily(ctx context.Context, arg RotateRefreshTokenFamilyParams) error {
 	_, err := q.db.Exec(ctx, rotateRefreshTokenFamily, arg.RotatedAt, arg.FamilyID)
 	return err

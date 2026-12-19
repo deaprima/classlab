@@ -1,6 +1,5 @@
 import { type components, type paths } from '@/types/api'
 
-// Short names for the generated OpenAPI types. Never hand-write response shapes; add an alias here instead.
 type Schemas = components['schemas']
 
 export type User = Schemas['User']

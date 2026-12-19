@@ -39,7 +39,6 @@ vi.mock('@/components/layout/page', () => ({
 
 const originalAdapter = api.defaults.adapter
 
-// A 1x1 PNG, so the <img> has something to decode.
 const PNG = Uint8Array.from(
   atob(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHVQ9dQAAAABJRU5ErkJggg=='
@@ -137,7 +136,6 @@ describe('Verifikasi Check-out', () => {
     await expect
       .element(screen.getByRole('img', { name: 'Foto kondisi ruang R-402' }))
       .toBeVisible()
-    // Today only, as a [from, to) window.
     const { from, to } = requests[0] as { from: string; to: string }
     expect(Date.parse(to) - Date.parse(from)).toBe(24 * 3_600_000)
   })

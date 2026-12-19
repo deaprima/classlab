@@ -9,7 +9,6 @@ type ReportCardProps = {
   className?: string
 }
 
-/** Figma `Report Card`: one damage report in the kanban or a list. */
 export function ReportCard({
   room,
   damage,

@@ -1,6 +1,5 @@
-// Package audit writes the append-only administrative log (brief BR-25). Record runs inside the same
-// transaction as the change it describes, so a rolled-back change leaves no log line and a committed
-// one always has its line.
+// Package audit writes the append-only administrative log (BR-25), in the same transaction as the
+// change it describes.
 package audit
 
 import (
@@ -19,21 +18,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Redacted replaces the value of any sensitive field before it is stored.
 const Redacted = "[REDACTED]"
 
-// Entry describes one administrative action.
 type Entry struct {
 	Actor      *httpx.Principal // nil when the system acts
-	Action     string           // a constant from actions.go
+	Action     string
 	EntityType string
 	EntityID   uuid.UUID // uuid.Nil when the action has no single entity
-	Before     any       // state before the change, or nil
-	After      any       // state after the change, or nil
-	At         time.Time // from the injected clock
+	Before     any
+	After      any
+	At         time.Time
 }
 
-// Record stores entry through tx. Pass the transaction that performs the change itself.
 func Record(ctx context.Context, tx dbgen.DBTX, e Entry) error {
 	before, err := redact(e.Before)
 	if err != nil {
@@ -75,7 +71,6 @@ func Record(ctx context.Context, tx dbgen.DBTX, e Entry) error {
 	return nil
 }
 
-// redact turns v into JSON with every sensitive field masked. A nil v stays NULL in the database.
 func redact(v any) ([]byte, error) {
 	if v == nil {
 		return nil, nil
@@ -95,8 +90,7 @@ func redact(v any) ([]byte, error) {
 	return out, nil
 }
 
-// sensitiveFragments are matched against a lower-cased key, so password_hash, temporary_password,
-// qr_token, refresh_token and token_hash are all caught without listing each one.
+// Matched against the lower-cased key, so password_hash, qr_token and the like are all caught.
 var sensitiveFragments = []string{"password", "passwd", "secret", "token", "credential"}
 
 func sensitive(key string) bool {

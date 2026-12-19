@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { SearchIcon } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 
-/** Text search that applies on Enter or blur, so each keystroke does not fire a request. */
 export function SearchInput({
   value,
   onCommit,

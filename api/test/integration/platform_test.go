@@ -45,10 +45,9 @@ func TestHealth(t *testing.T) {
 	}
 }
 
-// The address an outside uptime monitor watches: public, minimal, and never uncacheable by accident.
 func TestPublicHealthSaysOnlyThatTheServiceWorks(t *testing.T) {
 	e := newEnv(t)
-	res := e.do("GET", "/api/v1/health", nil) // no token: a monitor has none
+	res := e.do("GET", "/api/v1/health", nil)
 	if res.Code != http.StatusOK {
 		t.Fatalf("public health: %d %s", res.Code, res.Body.String())
 	}
@@ -67,7 +66,7 @@ func TestPublicHealthSaysOnlyThatTheServiceWorks(t *testing.T) {
 }
 
 func TestSeedIsIdempotentAndGuardsProduction(t *testing.T) {
-	e := newEnv(t) // newEnv already seeded once
+	e := newEnv(t)
 	hasher := password.NewHasher(8, 1, 1)
 
 	res, err := seed.Run(t.Context(), e.pool, hasher, e.clock)
@@ -85,8 +84,6 @@ func TestSeedIsIdempotentAndGuardsProduction(t *testing.T) {
 		t.Errorf("after two runs: %d users, %d org units; want 10 and 1", users, units)
 	}
 
-	// Ten rooms (3 KELAS, 3 LAB, 1 AUDITORIUM, 2 RUANG_UJIAN, 1 RUANG_SIDANG) and a 12-class weekly timetable over
-	// 16 weeks for the original six, owned by TU.
 	var kelas, lab, rooms, schedules, byOthers int
 	if err := e.pool.QueryRow(t.Context(), `SELECT
 		(SELECT count(*) FROM rooms WHERE type = 'KELAS'),
@@ -100,7 +97,6 @@ func TestSeedIsIdempotentAndGuardsProduction(t *testing.T) {
 		t.Errorf("rooms: %d KELAS, %d LAB, %d in total; schedules: %d (others' %d); want 3, 3, 10, 192, 0", kelas, lab, rooms, schedules, byOthers)
 	}
 
-	// One account per role, the organisation among them, plus five students.
 	rows, err := e.pool.Query(t.Context(), "SELECT role, count(*) FROM users GROUP BY role")
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +120,6 @@ func TestSeedIsIdempotentAndGuardsProduction(t *testing.T) {
 		t.Errorf("role distribution = %v", perRole)
 	}
 
-	// The production guard trips while dev accounts are active and clears once they are disabled.
 	if err := seed.AssertNoDevAccounts(t.Context(), e.pool); err == nil {
 		t.Error("AssertNoDevAccounts should fail while dev accounts are active")
 	}

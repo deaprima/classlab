@@ -2,12 +2,10 @@ import { dateParts } from '@/lib/datetime'
 import { cn } from '@/lib/utils'
 
 type DateBadgeProps = {
-  /** WIB calendar date, YYYY-MM-DD. */
   date: string
   className?: string
 }
 
-/** Figma `Date Badge`: weekday, day number and month, in WIB. */
 export function DateBadge({ date, className }: DateBadgeProps) {
   const { day, weekday, month } = dateParts(date)
   return (

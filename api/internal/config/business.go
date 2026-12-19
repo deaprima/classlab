@@ -9,9 +9,6 @@ import (
 
 const megabyte = 1 << 20
 
-// Business holds the tunable numbers behind BR-11 to BR-28. As with every setting in Config, a malformed
-// value stops the server at start instead of silently falling back to the default, because a typo here
-// would quietly change who may book, who is blocked, or when a booking expires.
 type Business struct {
 	PendingTTL time.Duration // BR-22: how long a booking may wait for a decision
 	EditCutoff time.Duration // BR-26: edits close this long before start_at
@@ -53,19 +50,13 @@ type Business struct {
 	PhotoRetention time.Duration // BR-16
 	MaxUploadBytes int64
 
-	// UploadsPerMinute is how many files one user may send per minute (letters, photos, CSV imports).
 	UploadsPerMinute int
-	// ImportsPerMinute is the same for the CSV import routes, which TU and administrators use in bulk (each
-	// import is a preview and an apply). Previews do not count.
 	ImportsPerMinute int
 
-	// LoginFailuresPerIP is how many failed logins one client address may make in 15 minutes, whatever the
-	// accounts tried (password spraying). Successful logins do not count, so a campus behind one NAT address
-	// is not held back by its own users; raise it if many people there mistype at once.
+	// Successes do not count, so a campus behind one NAT is not held back by its own users.
 	LoginFailuresPerIP int
 }
 
-// envReader collects every malformed value so a start-up failure lists all of them at once.
 type envReader struct {
 	get  func(string) string
 	errs []error
@@ -92,7 +83,6 @@ func (r *envReader) bytes(key string, defMB int) int64 {
 	return int64(r.integer(key, defMB)) * megabyte
 }
 
-// loadBusiness reads the BR-11 to BR-28 settings; the defaults are the values in docs/business-rules.md section 4.3.
 func loadBusiness(get func(string) string) (Business, error) {
 	r := envReader{get: get}
 	b := Business{
@@ -150,7 +140,6 @@ func loadBusiness(get func(string) string) (Business, error) {
 	return b, nil
 }
 
-// validate reports every out-of-range value, not just the first.
 func (b Business) validate() error {
 	var errs []error
 	bad := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
@@ -167,21 +156,20 @@ func (b Business) validate() error {
 	if b.ImportMaxBytes < megabyte || b.ImportMaxRows < 1 || b.ImportMaxWeeks < 1 {
 		bad("IMPORT_MAX_MB, IMPORT_MAX_ROWS and IMPORT_MAX_WEEKS must each be at least 1")
 	}
-	// Eight is the floor for a password anyone could defend; the brief's 10 is the default.
 	if b.MinPasswordLength < 8 {
 		bad("MIN_PASSWORD_LENGTH must be at least 8")
 	}
 	if b.TempPasswordLength < 8 {
 		bad("TEMP_PASSWORD_LENGTH must be at least 8")
 	}
-	// The last check-in reminder fires at start+late-N; N beyond the late window would land before start_at.
+	// The last reminder fires at start+late-N, so N beyond the late window would land before the
+	// start.
 	if b.ReminderCheckinLast < 0 || b.ReminderCheckinLast > b.CheckinLate {
 		bad("REMINDER_CHECKIN_LAST_MIN must be between 0 and CHECKIN_LATE_MIN")
 	}
 	if b.ReminderCheckout <= 0 {
 		bad("REMINDER_CHECKOUT_MIN must be at least 1")
 	}
-	// Zero is a valid way to switch auto-approval off: nobody has fewer than 0 points.
 	if b.AutoApproveMaxPoints < 0 {
 		bad("AUTO_APPROVE_MAX_POINTS must not be negative")
 	}
@@ -215,19 +203,16 @@ func (b Business) validate() error {
 	if b.BlockThresholdPoints < 1 {
 		bad("BLOCK_THRESHOLD_POINTS must be at least 1")
 	}
-	// violations.points has CHECK (points > 0).
 	if b.PointsNoShow < 1 || b.PointsNoCheckout < 1 || b.PointsLateCancel < 1 {
 		bad("POINTS_NO_SHOW, POINTS_NO_CHECKOUT and POINTS_LATE_CANCEL must each be at least 1")
 	}
 	return errors.Join(errs...)
 }
 
-// DefaultBusiness returns the documented defaults regardless of the process environment. Tests build
-// their Config from it so they do not depend on, or leak into, the developer's .env.
+// DefaultBusiness ignores the environment, so tests do not depend on the developer's .env.
 func DefaultBusiness() Business {
 	b, err := loadBusiness(func(string) string { return "" })
 	if err != nil {
-		// The defaults are constants checked by TestBusinessDefaultsMatchBrief; failing here is a code bug.
 		panic(fmt.Sprintf("default business settings are invalid: %v", err))
 	}
 	return b

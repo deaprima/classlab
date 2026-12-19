@@ -7,25 +7,19 @@ import (
 	"time"
 )
 
-// attemptLimiter is what LimitUploads needs from a rate limiter (platform/ratelimit.Limiter).
 type attemptLimiter interface {
 	Allow(key string) (retryAfter time.Duration, ok bool)
 }
 
-// UploadLimitOption adjusts LimitUploads.
 type UploadLimitOption func(*uploadLimit)
 
 type uploadLimit struct{ skipDryRun bool }
 
-// SkipDryRun leaves requests with ?dry_run=true uncounted. Only for routes that really treat that flag as
-// a preview that changes nothing and stores nothing (the CSV imports); on any other route it would let a
-// caller dodge the limit by adding the parameter.
+// Use it only on routes where the flag really changes nothing, or it becomes a way around the
+// limit.
 func SkipDryRun() UploadLimitOption { return func(o *uploadLimit) { o.skipDryRun = true } }
 
-// LimitUploads caps how often one signed-in user may send a multipart/form-data POST, which is how every
-// file goes in: letters, report and check-out photos, CSV imports. It sits behind Authenticate and keys on
-// the user, so a shared campus address does not make students wait for each other. A request over the
-// limit is answered 429 before the body is read. Ordinary JSON requests are not counted.
+// It keys on the user, so a shared campus address does not make students wait for each other.
 func LimitUploads(l attemptLimiter, opts ...UploadLimitOption) func(http.Handler) http.Handler {
 	var o uploadLimit
 	for _, opt := range opts {
@@ -37,8 +31,8 @@ func LimitUploads(l attemptLimiter, opts ...UploadLimitOption) func(http.Handler
 				next.ServeHTTP(w, r)
 				return
 			}
-			// Without a principal (the middleware was placed before Authenticate) fall back to the address,
-			// so a wiring mistake limits too much rather than nothing.
+			// Without a principal fall back to the address, so a wiring mistake limits too much
+			// rather than nothing.
 			key := "ip|" + ClientInfoFrom(r.Context()).IP
 			if p, ok := PrincipalFrom(r.Context()); ok {
 				key = "user|" + p.UserID.String()

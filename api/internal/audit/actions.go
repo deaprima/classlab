@@ -1,7 +1,5 @@
 package audit
 
-// Action names stored in audit_logs.action. They are constants, not free text, so the log can be
-// filtered reliably. Add a constant here with every new administrative endpoint.
 const (
 	ActionUserCreated       = "USER_CREATED"
 	ActionUserUpdated       = "USER_UPDATED"
@@ -29,7 +27,6 @@ const (
 	ActionViolationAnnulled = "VIOLATION_ANNULLED"
 )
 
-// Entity types stored in audit_logs.entity_type.
 const (
 	EntityUser      = "USER"
 	EntityRoom      = "ROOM"

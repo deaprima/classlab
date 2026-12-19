@@ -1,5 +1,5 @@
-// Package notifications serves a user's in-app notifications: the list, read markers and a live stream.
-// Other modules create notifications in their own transactions (see db/queries/notifications.sql).
+// Package notifications serves a user's in-app notifications: the list, read markers and a live
+// stream.
 package notifications
 
 import (

@@ -15,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Every method acts on the caller's own notifications only; there is no way to name another user's.
 type Service struct {
 	q     *dbgen.Queries
 	clock clock.Clock
@@ -44,8 +43,6 @@ func (s *Service) List(ctx context.Context, actor httpx.Principal, unreadOnly bo
 	return out, total, nil
 }
 
-// MarkRead is idempotent: marking a read notification again keeps its first read_at.
-// Someone else's notification is reported as missing.
 func (s *Service) MarkRead(ctx context.Context, actor httpx.Principal, id uuid.UUID) (Notification, error) {
 	row, err := s.q.MarkNotificationRead(ctx, dbgen.MarkNotificationReadParams{
 		ID: id, UserID: actor.UserID, ReadAt: pgtype.Timestamptz{Time: s.clock.Now(), Valid: true},
@@ -59,7 +56,6 @@ func (s *Service) MarkRead(ctx context.Context, actor httpx.Principal, id uuid.U
 	return fromRow(row), nil
 }
 
-// MarkAllRead returns how many notifications changed.
 func (s *Service) MarkAllRead(ctx context.Context, actor httpx.Principal) (int64, error) {
 	n, err := s.q.MarkAllNotificationsRead(ctx, dbgen.MarkAllNotificationsReadParams{
 		UserID: actor.UserID, ReadAt: pgtype.Timestamptz{Time: s.clock.Now(), Valid: true},
@@ -70,7 +66,6 @@ func (s *Service) MarkAllRead(ctx context.Context, actor httpx.Principal) (int64
 	return n, nil
 }
 
-// Get loads one notification of the user, for the stream to push.
 func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (Notification, error) {
 	row, err := s.q.GetNotificationForUser(ctx, dbgen.GetNotificationForUserParams{ID: id, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {

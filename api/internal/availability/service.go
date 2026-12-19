@@ -1,5 +1,4 @@
 // Package availability answers "is this room free?" by combining schedules and bookings.
-// Status is computed per request and never stored (brief 4.2).
 package availability
 
 import (
@@ -21,7 +20,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// maxRange bounds how much one request may scan; a month is enough for any calendar view.
 const maxRange = 31 * 24 * time.Hour
 
 const (
@@ -33,17 +31,15 @@ const (
 type Conflict struct {
 	Kind    string    `json:"kind"`
 	Title   string    `json:"title"`
-	Status  string    `json:"status,omitempty"` // BOOKING only: MENUNGGU, DISETUJUI or BERLANGSUNG
+	Status  string    `json:"status,omitempty"`
 	StartAt time.Time `json:"start_at"`
 	EndAt   time.Time `json:"end_at"`
 }
 
-// OperatingHours is the window a room can be booked in: its own hours when it has them, otherwise the
-// default of its type (BR-29). Clients draw the calendar grid from it.
 type OperatingHours struct {
 	OpenTime  string `json:"open_time"`
 	CloseTime string `json:"close_time"`
-	Custom    bool   `json:"custom"` // true when the room sets its own hours
+	Custom    bool   `json:"custom"`
 }
 
 type RoomAvailability struct {
@@ -53,7 +49,6 @@ type RoomAvailability struct {
 	Conflicts      []Conflict     `json:"conflicts"`
 }
 
-// TimelineResult is a room's schedule plus the hours it can be booked in.
 type TimelineResult struct {
 	Data           []TimelineItem `json:"data"`
 	OperatingHours OperatingHours `json:"operating_hours"`
@@ -83,7 +78,6 @@ func NewService(pool *db.Pool, types *roomtypes.Store) *Service {
 	return &Service{q: dbgen.New(pool), types: types}
 }
 
-// effectiveHours picks the room's own hours when it has them, else the type's default.
 func effectiveHours(p roomtypes.Policy, open, closing pgtype.Time) OperatingHours {
 	o, hasOpen := roomtypes.MinutesOf(open)
 	c, hasClose := roomtypes.MinutesOf(closing)
@@ -93,9 +87,6 @@ func effectiveHours(p roomtypes.Policy, open, closing pgtype.Time) OperatingHour
 	return OperatingHours{OpenTime: roomtypes.FormatClock(p.OpenMinute), CloseTime: roomtypes.FormatClock(p.CloseMinute)}
 }
 
-// Check reports the status of every bookable room (active, not deleted) for [Start, End).
-// Priority is DIGUNAKAN > DIAJUKAN > TERSEDIA: an academic schedule or approved booking beats a
-// pending request, which in turn beats a free slot.
 func (s *Service) Check(ctx context.Context, f Filter) ([]RoomAvailability, error) {
 	if p := validateRange("start_at", "end_at", f.Start, f.End); len(p) > 0 {
 		return nil, httpx.ValidationError(p...)
@@ -120,7 +111,6 @@ func (s *Service) Check(ctx context.Context, f Filter) ([]RoomAvailability, erro
 		ids[i] = r.ID
 	}
 
-	// Two queries for all rooms together, not two per room.
 	scheds, err := s.q.ListSchedulesOverlapping(ctx, dbgen.ListSchedulesOverlappingParams{
 		RoomIds: ids, RangeStart: f.Start, RangeEnd: f.End,
 	})
@@ -182,8 +172,6 @@ func (s *Service) Check(ctx context.Context, f Filter) ([]RoomAvailability, erro
 	return out, nil
 }
 
-// Timeline merges a room's academic schedules with its approved bookings (BR-05). Approved
-// bookings are an overlay: they never change room_schedules. Pending bookings are not shown here.
 func (s *Service) Timeline(ctx context.Context, roomID uuid.UUID, from, to time.Time) (TimelineResult, error) {
 	if p := validateRange("from", "to", from, to); len(p) > 0 {
 		return TimelineResult{}, httpx.ValidationError(p...)

@@ -56,7 +56,6 @@ export type UserDialogState =
   | { mode: 'password'; user: User }
   | null
 
-// API field -> form field, for 422 details (e.g. duplicate identifier or email).
 const CREATE_FIELDS = {
   identifier: 'identifier',
   name: 'name',
@@ -75,7 +74,6 @@ const EDIT_FIELDS = {
   pic_phone: 'pic_phone',
 } as const
 
-/** Content mounts only while open, so each dialog starts from fresh values. */
 export function UserDialog({
   state,
   onClose,
@@ -83,7 +81,6 @@ export function UserDialog({
 }: {
   state: UserDialogState
   onClose: () => void
-  /** TU manages student accounts only: no role to choose, and the API refuses any other role. */
   studentsOnly?: boolean
 }) {
   return (
@@ -139,12 +136,10 @@ function CreateUserContent({
   const submit = form.handleSubmit((v) => {
     setProblem(null)
     if (!orgUnitId) return
-    // MVP has one unit; new accounts belong to the admin's own.
     create.mutate({
       org_unit_id: orgUnitId,
       identifier: v.identifier.trim(),
       name: v.name.trim(),
-      // Email is optional; the PIC fields exist for ORGANISASI only.
       ...(v.email.trim() && { email: v.email.trim() }),
       role: v.role,
       password: v.password,
@@ -266,7 +261,6 @@ function EditUserContent({
     setProblem(null)
     update.mutate({
       id: user.id,
-      // Own role and status are not sent: the API refuses to change them.
       body: {
         name: v.name.trim(),
         // An empty email is left out: the API cannot clear an address.
@@ -359,10 +353,6 @@ function EditUserContent({
   )
 }
 
-/**
- * Two steps in one dialog: confirm, then show the temporary password. The password lives only in
- * the mutation state, so closing the dialog discards it for good.
- */
 function ResetPasswordContent({
   user,
   onDone,

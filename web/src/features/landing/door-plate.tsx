@@ -1,7 +1,5 @@
 import { cn } from '@/lib/utils'
 
-// A decorative QR-like pattern: three finder squares and a fixed scatter of modules. It is not a
-// real code (the real QR of a room is made from its token), just the picture of one.
 const SIZE = 11
 const FINDER = [
   [0, 0],
@@ -25,7 +23,6 @@ function PixelQr({ className }: { className?: string }) {
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       const finder = isFinder(x, y)
-      // Finder squares are rings: filled border, hollow middle.
       const fx = FINDER.find(
         ([a, b]) => x >= a && x < a + 3 && y >= b && y < b + 3
       )
@@ -56,7 +53,6 @@ const SLOTS = [
   { time: '13:00 – 15:00', label: 'Masih kosong', state: 'Tersedia' },
 ] as const
 
-/** The "plat nama pintu" of the hero: a door sign that sways a little, like it hangs on a cord. */
 export function DoorPlate({ className }: { className?: string }) {
   return (
     <div
@@ -67,7 +63,6 @@ export function DoorPlate({ className }: { className?: string }) {
       style={{ animationDelay: '250ms' }}
     >
       <div className='motion-safe:animate-landing-sway'>
-        {/* The cord and the hole it goes through. */}
         <div aria-hidden className='mx-auto h-14 w-px bg-line-strong' />
         <div className='-rotate-3 rounded-[32px] bg-inverse p-7 text-fg-inverse shadow-xl'>
           <div className='mb-5 flex items-start justify-between gap-4'>

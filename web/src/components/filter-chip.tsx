@@ -1,6 +1,5 @@
 import { cn } from '@/lib/utils'
 
-/** Figma `Chip` (filter): a pill that is black while selected. */
 export function FilterChip({
   active,
   onClick,

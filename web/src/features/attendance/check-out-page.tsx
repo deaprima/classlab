@@ -24,7 +24,6 @@ import {
   validateCheckout,
 } from './rules'
 
-/** "Check-out – Kamera": the condition of the room plus a photo taken on the spot (BR-12). */
 export function CheckOut({ bookingId }: { bookingId: string }) {
   const booking = useBooking(bookingId)
   const [done, setDone] = useState<CheckOutResult | null>(null)

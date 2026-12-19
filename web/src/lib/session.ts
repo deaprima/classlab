@@ -5,11 +5,6 @@ import { type User } from './api-types'
 
 let restoring: Promise<boolean> | null = null
 
-/**
- * Makes sure there is a session in memory, restoring it from the refresh cookie after a reload.
- * Resolves false when there is no usable session; network and server errors are rethrown so the
- * route shows an error instead of pretending the user is logged out.
- */
 export function ensureSession(): Promise<boolean> {
   if (useAuthStore.getState().auth.isAuthenticated) return Promise.resolve(true)
   restoring ??= restoreSession().finally(() => {
@@ -43,7 +38,6 @@ async function restoreSession(): Promise<boolean> {
   }
 }
 
-/** Only same-app paths are accepted as a post-login redirect, so a crafted link cannot send users elsewhere. */
 export function safeRedirectPath(redirect: string | undefined): string {
   if (!redirect || !redirect.startsWith('/') || redirect.startsWith('//')) {
     return '/'
@@ -54,11 +48,6 @@ export function safeRedirectPath(redirect: string | undefined): string {
 
 export const CHANGE_PASSWORD_PATH = '/change-password'
 
-/**
- * Where an account with a temporary password must go instead of `pathname`: it may only use the
- * change-password page (the API answers 403 PASSWORD_CHANGE_REQUIRED elsewhere). Null when the
- * user may stay.
- */
 export function passwordChangeRedirect(
   user: Pick<User, 'must_change_password'> | null,
   pathname: string

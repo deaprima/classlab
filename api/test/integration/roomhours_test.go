@@ -28,11 +28,9 @@ func TestRoomsCanHaveTheirOwnOperatingHours(t *testing.T) {
 	}
 	id := created.json()["id"].(string)
 
-	// A room may open longer than its type's default 07:00-21:00 (BR-29).
 	mustStatus(t, e.postBooking(student, id, at(mon, "06:00"), at(mon, "08:00"), nil), http.StatusCreated)
 	mustStatus(t, e.postBooking(student, id, at(mon, "20:00"), at(mon, "22:00"), nil), http.StatusCreated)
 
-	// A room with no hours of its own follows the type; the API shows null.
 	plain := e.insertRoom("HR-2", "KELAS", 30)
 	if r := e.roomJSON(tu, plain); r["open_time"] != nil || r["close_time"] != nil {
 		t.Errorf("room without own hours = %v - %v, want null", r["open_time"], r["close_time"])
@@ -41,12 +39,10 @@ func TestRoomsCanHaveTheirOwnOperatingHours(t *testing.T) {
 	if res.Code != http.StatusUnprocessableEntity || res.errorCode() != "OUTSIDE_OPERATING_HOURS" {
 		t.Fatalf("06:00 in a default-hours room: %d %s, want OUTSIDE_OPERATING_HOURS", res.Code, res.errorCode())
 	}
-	// The error names the window that applied, so the client can show it.
 	if body := res.Body.String(); !strings.Contains(body, `"07:00"`) || !strings.Contains(body, `"21:00"`) {
 		t.Errorf("details do not carry the 07:00-21:00 window: %s", body)
 	}
 
-	// Tighter hours beat the type's wider ones, and reach the details too.
 	mustStatus(t, e.do("PATCH", "/api/v1/rooms/"+plain, map[string]any{"open_time": "09:00", "close_time": "17:00"}, bearer(tu)), http.StatusOK)
 	res = e.postBooking(student, plain, at(mon, "08:00"), at(mon, "10:00"), nil)
 	if res.Code != http.StatusUnprocessableEntity || res.errorCode() != "OUTSIDE_OPERATING_HOURS" || !strings.Contains(res.Body.String(), `"09:00"`) {
@@ -62,7 +58,6 @@ func TestChangingRoomHoursNeverTouchesExistingBookings(t *testing.T) {
 	booking := e.postBooking(e.login(mahasiswaA).accessToken, room, at(mon, "08:00"), at(mon, "10:00"), nil)
 	mustStatus(t, booking, http.StatusCreated)
 
-	// Closing the room for the morning does not cancel what was already asked for (BR-29).
 	mustStatus(t, e.do("PATCH", "/api/v1/rooms/"+room, map[string]any{"open_time": "13:00", "close_time": "17:00"}, bearer(tu)), http.StatusOK)
 	if got := e.bookingStatus(idOf(booking)); got != "MENUNGGU" {
 		t.Errorf("booking became %s after the room's hours changed", got)
@@ -99,7 +94,6 @@ func TestRoomHoursAreValidatedAndCanBeCleared(t *testing.T) {
 		t.Errorf("refused requests changed the hours: %v", r)
 	}
 
-	// Setting both works; then one end can be moved on its own because the other already exists.
 	mustStatus(t, patch(map[string]any{"open_time": "08:00", "close_time": "17:00"}), http.StatusOK)
 	mustStatus(t, patch(map[string]any{"close_time": "19:30"}), http.StatusOK)
 	if r := e.roomJSON(tu, room); r["open_time"] != "08:00" || r["close_time"] != "19:30" {
@@ -109,19 +103,15 @@ func TestRoomHoursAreValidatedAndCanBeCleared(t *testing.T) {
 		t.Errorf("opening after the existing close: %d, want 422", res.Code)
 	}
 
-	// Clearing puts the room back on its type's hours, and the change is audited with before and after.
 	mustStatus(t, patch(map[string]any{"clear_operating_hours": true}), http.StatusOK)
 	if r := e.roomJSON(tu, room); r["open_time"] != nil || r["close_time"] != nil {
 		t.Errorf("hours after clearing = %v - %v", r["open_time"], r["close_time"])
 	}
-	// The frozen test clock gives every audit line the same time, so the line is found by what it says, not
-	// by being the latest: before 08:00, after nothing.
 	if n := e.countRows(`SELECT count(*) FROM audit_logs WHERE action = 'ROOM_UPDATED' AND entity_id = $1
 		AND before->>'open_time' = '08:00' AND after->>'open_time' IS NULL`, room); n != 1 {
 		t.Errorf("audit lines recording the hours being cleared = %d, want 1", n)
 	}
 
-	// Other staff may not touch the hours of a room outside their types.
 	if res := e.do("PATCH", "/api/v1/rooms/"+room, map[string]any{"open_time": "08:00", "close_time": "17:00"}, bearer(e.kalabToken())); res.Code != http.StatusForbidden {
 		t.Errorf("KALAB setting hours of a KELAS room: %d, want 403", res.Code)
 	}
@@ -149,8 +139,6 @@ func TestAvailabilityAndTimelineShowTheEffectiveHoursAndRunningBookings(t *testi
 		t.Errorf("custom room hours = %v", h)
 	}
 
-	// A booking that is under way holds the room: DIGUNAKAN, listed as a BERLANGSUNG conflict, shown on
-	// the timeline, and in the way of a new request.
 	e.insertBooking(room, mahasiswaA, "BERLANGSUNG", "Sedang dipakai", at(mon, "08:00"), at(mon, "10:00"))
 	avail = e.do("GET", "/api/v1/availability?start_at="+at(mon, "08:00")+"&end_at="+at(mon, "10:00")+"&type=KELAS", nil, bearer(tu))
 	for _, item := range dataOf(avail) {

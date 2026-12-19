@@ -30,7 +30,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
-// The page chrome (Top Bar, search, notifications) has its own tests and needs app providers.
 vi.mock('@/components/layout/page', () => ({
   Page: ({
     title,
@@ -125,7 +124,6 @@ function signIn(user: Record<string, unknown> = {}) {
 describe('Dashboard', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    // 13:50 WIB: inside the check-in window of a 14:00 booking.
     vi.setSystemTime(new Date('2026-10-21T13:50:00+07:00'))
     signIn()
   })
@@ -183,7 +181,6 @@ describe('Dashboard', () => {
       .element(screen.getByRole('dialog', { name: 'Pindai QR check-in' }))
       .toBeVisible()
     expect(getUserMedia).toHaveBeenCalled()
-    // Without a camera the person is pointed to the phone's own camera app, which opens the same link.
     await expect
       .element(screen.getByRole('alert'))
       .toHaveTextContent(/aplikasi kamera bawaan ponsel/)

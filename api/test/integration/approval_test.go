@@ -11,7 +11,6 @@ import (
 	"classlab/api/internal/config"
 )
 
-// addViolation gives a user one active violation point, on a booking made only to hang it on.
 func (e *env) addViolation(identifier string) {
 	e.t.Helper()
 	b := e.insertBooking(e.insertRoom("VIO-"+identifier, "KELAS", 10), identifier, "SELESAI", "Fixture", at(mon, "08:00"), at(mon, "09:00"))
@@ -27,7 +26,6 @@ type eventRow struct {
 	actorNull              bool
 }
 
-// eventsOf reads a booking's events through the database, in a stable order.
 func (e *env) eventsOf(bookingID string) []eventRow {
 	e.t.Helper()
 	rows, err := e.pool.Query(e.t.Context(),
@@ -71,7 +69,6 @@ func TestEligibleStudentOnAClassroomIsApprovedAtOnce(t *testing.T) {
 	if n := e.notificationCount(e.userIDOf(tuID), "BOOKING_CREATED"); n != 0 {
 		t.Errorf("approvers got %d BOOKING_CREATED for a booking nobody has to decide", n)
 	}
-	// The slot is taken from the moment of creation.
 	other := e.login(mahasiswaB).accessToken
 	if res := e.postBooking(other, room, at(tue, "09:00"), at(tue, "11:00"), nil); res.Code != http.StatusConflict || res.errorCode() != "BOOKING_CONFLICT" {
 		t.Errorf("overlapping request: %d %s; want 409 BOOKING_CONFLICT", res.Code, res.Body.String())
@@ -100,7 +97,6 @@ func TestManualOutcomesCarryTheirReason(t *testing.T) {
 		{"organisation on a classroom", org, kelas, "ORGANIZATION", map[string]any{"letter_attachment_id": letter}, tuID},
 	}
 	for i, c := range cases {
-		// each case on its own day so cases never collide
 		day := []string{mon, tue, wed, "2026-10-22"}[i]
 		res := e.postBooking(c.tok, c.room, at(day, "08:00"), at(day, "10:00"), c.extra)
 		mustStatus(t, res, http.StatusCreated)
@@ -129,7 +125,6 @@ func TestExpiresAtIsTheEarlierOf24HoursAndTheStart(t *testing.T) {
 		t.Errorf("expires_at = %v; want %v (24h after creation)", got, want)
 	}
 
-	// A request for later today expires at its own start.
 	e.clock.Set(time.Date(2026, 10, 19, 0, 30, 0, 0, time.UTC)) // 07:30 WIB Monday
 	student = e.login(mahasiswaA).accessToken
 	res = e.postBooking(student, e.insertRoom("AP-EXP2", "LAB", 30), at(mon, "09:00"), at(mon, "10:00"), nil)
@@ -167,7 +162,6 @@ func TestOrganisationNeedsAValidOwnLetter(t *testing.T) {
 	invalid("someone else's letter", e.postBooking(org, room, at(tue, "08:00"), at(tue, "09:00"), map[string]any{"letter_attachment_id": studentsLetter}))
 	invalid("unknown letter", e.postBooking(org, room, at(tue, "08:00"), at(tue, "09:00"), map[string]any{"letter_attachment_id": "00000000-0000-0000-0000-000000000000"}))
 
-	// A photo cannot stand in for a letter; make one through the database.
 	var photo string
 	if err := e.pool.QueryRow(t.Context(),
 		`INSERT INTO attachments (uploaded_by, kind, storage_path, content_type, size_bytes) VALUES ($1, 'PHOTO', 'attachments/x.jpg', 'image/jpeg', 1) RETURNING id`,
@@ -204,7 +198,6 @@ func TestRoomTypePolicyDecidesWhoMayRequest(t *testing.T) {
 	if res := e.postBooking(org, sidang, at(tue, "08:00"), at(tue, "10:00"), map[string]any{"letter_attachment_id": e.letterFor(org)}); res.Code != http.StatusForbidden || res.errorCode() != "ROOM_TYPE_NOT_ALLOWED" {
 		t.Errorf("organisation on sidang room: %d %s; want 403 ROOM_TYPE_NOT_ALLOWED", res.Code, res.Body.String())
 	}
-	// The allowed pair works, and the auditorium also wants a letter and a head count.
 	letter := e.letterFor(org)
 	if res := e.postBooking(org, auditorium, at(tue, "08:00"), at(tue, "10:00"), map[string]any{"letter_attachment_id": letter}); res.Code != http.StatusUnprocessableEntity {
 		t.Errorf("auditorium without participants: %d; want 422", res.Code)
@@ -246,7 +239,6 @@ func TestQuotaCountsLiveRequestsAndIsAConflictNotAValidationError(t *testing.T) 
 	if res.Code != http.StatusConflict || res.errorCode() != "QUOTA_EXCEEDED" {
 		t.Fatalf("third request: %d %s; want 409 QUOTA_EXCEEDED", res.Code, res.Body.String())
 	}
-	// Cancelling one frees the quota.
 	mustStatus(t, e.action(student, idOf(first), "cancel", nil), http.StatusOK)
 	mustStatus(t, e.postBooking(student, room, at(wed, "08:00"), at(wed, "09:00"), nil), http.StatusCreated)
 }
@@ -267,7 +259,6 @@ func TestBlockedRequesterCannotRequest(t *testing.T) {
 	if len(details) != 1 || details[0].(map[string]any)["field"] != "blocked_until" {
 		t.Errorf("details = %v", details)
 	}
-	// The block ends: requests work again.
 	e.clock.Set(until.Add(time.Minute))
 	student = e.login(mahasiswaA).accessToken
 	mustStatus(t, e.postBooking(student, room, at("2026-10-22", "08:00"), at("2026-10-22", "09:00"), nil), http.StatusCreated)
@@ -278,7 +269,7 @@ func TestApproveAfterExpiryIsRefused(t *testing.T) {
 	lab := e.insertRoom("AP-EXPAPP", "LAB", 30)
 	student := e.login(mahasiswaA).accessToken
 	id := idOf(e.postBooking(student, lab, at(wed, "08:00"), at(wed, "09:00"), nil))
-	e.clock.Add(25 * time.Hour) // the expiry job has not run, the request is stale anyway
+	e.clock.Add(25 * time.Hour)
 	kalab := e.kalabToken()
 	res := e.action(kalab, id, "approve", nil)
 	if res.Code != http.StatusConflict || res.errorCode() != "INVALID_STATE" {
@@ -326,7 +317,6 @@ func TestEarlyCancelOfAnApprovedBookingIsFree(t *testing.T) {
 	if n := e.countRows("SELECT count(*) FROM violations"); n != 0 {
 		t.Errorf("%d violations for a cancellation days ahead", n)
 	}
-	// After the start nobody can cancel their own booking any more.
 	id = idOf(e.postBooking(student, room, at(tue, "08:00"), at(tue, "10:00"), nil))
 	e.clock.Set(time.Date(2026, 10, 20, 2, 0, 0, 0, time.UTC)) // 09:00 WIB, in progress
 	student = e.login(mahasiswaA).accessToken
@@ -357,8 +347,6 @@ func TestManagerCancelsOnlyApprovedBookingsOfTheirTypeWithAReason(t *testing.T) 
 	}
 }
 
-// TestOneWinnerAmongParallelRequests fires many requesters at one slot at once (the room row lock decides)
-// for an automatically approved room and for a manual one.
 func TestOneWinnerAmongParallelRequests(t *testing.T) {
 	for name, typ := range map[string]string{"auto-approved classroom": "KELAS", "manual lab": "LAB"} {
 		t.Run(name, func(t *testing.T) {

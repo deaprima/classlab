@@ -1,5 +1,4 @@
-// Package overlap finds what already occupies a room, for the writes that must not double-book it:
-// schedule create/update and booking create/approve (brief 4.4). Callers hold the room lock.
+// Package overlap finds what already occupies a room.
 package overlap
 
 import (
@@ -22,20 +21,15 @@ import (
 const (
 	pgExclusionViolation = "23P01"
 
-	// MaxList bounds how many collisions one response reports.
 	MaxList = 50
 )
 
-// Window is one concrete interval, as UTC instants.
 type Window struct {
 	Start time.Time
 	End   time.Time
 }
 
-// Find lists existing schedules and live bookings (MENUNGGU holds the slot, BR-03; so does BERLANGSUNG) that overlap any
-// window. Intervals are half-open, so back-to-back sessions do not collide (BR-02).
-// excludeSchedule and excludeBooking name the row being edited or approved, which must not conflict
-// with itself; pass uuid.Nil for none.
+// Intervals are half-open, so back-to-back sessions do not collide (BR-02).
 func Find(ctx context.Context, q *dbgen.Queries, roomID uuid.UUID, windows []Window, excludeSchedule, excludeBooking uuid.UUID) ([]httpx.ErrorDetail, error) {
 	var out []httpx.ErrorDetail
 	seen := map[uuid.UUID]bool{}
@@ -89,13 +83,10 @@ func Find(ctx context.Context, q *dbgen.Queries, roomID uuid.UUID, windows []Win
 	return out, nil
 }
 
-// Error is the 409 BOOKING_CONFLICT response carrying what collided.
 func Error(message string, details []httpx.ErrorDetail) error {
 	return httpx.NewCustomError(http.StatusConflict, "BOOKING_CONFLICT", message, details, httpx.ErrBookingConflict)
 }
 
-// MapWriteError turns storage errors into API errors. The exclusion constraint is the last line of
-// defence (brief 4.4); the room lock should make it unreachable, but a race must still be a 409.
 func MapWriteError(err error, op, conflictMessage string) error {
 	var domain *httpx.CustomDomainError
 	if errors.As(err, &domain) {

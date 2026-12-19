@@ -8,15 +8,9 @@ import {
 } from 'lucide-react'
 import { type RoomType } from '@/lib/api-types'
 
-/**
- * One entry per room type: the URL segment of its page group (`/kelas/...`, brief 7.2), its
- * label and icon. Behaviour that differs per type comes from the server policy
- * (`useRoomTypes`), never from branching on the type in components.
- */
 type RoomTypeConfig = {
   type: RoomType
   slug: string
-  /** Fallback label; the server policy carries the authoritative one. */
   label: string
   icon: LucideIcon
 }

@@ -54,9 +54,9 @@ describe('searchWindow', () => {
   it('spans the earliest opening and the latest closing it is given', () => {
     expect(
       searchWindow([
-        { open_time: '07:00', close_time: '21:00' }, // KELAS
-        { open_time: '07:00', close_time: '22:00' }, // AUDITORIUM
-        { open_time: '06:30', close_time: '17:00' }, // a room with its own hours
+        { open_time: '07:00', close_time: '21:00' },
+        { open_time: '07:00', close_time: '22:00' },
+        { open_time: '06:30', close_time: '17:00' },
       ])
     ).toEqual({ open: '06:30', close: '22:00' })
   })

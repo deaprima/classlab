@@ -2160,7 +2160,7 @@ export interface paths {
         };
         /**
          * Buka berkas lampiran (semua peran terautentikasi yang berhak)
-         * @description Mengembalikan isi berkas (foto laporan atau surat booking). Yang boleh membuka: pengunggah dan ADMIN selalu; OB setiap foto; TU dan KALAB foto atau surat yang terlampir pada booking atau laporan tipe ruang yang mereka setujui. Selain itu, juga untuk id yang tidak dikenal, dijawab 404 agar keberadaan berkas tidak terungkap. Berkas yang sudah dihapus oleh kebijakan retensi dijawab 410 `GONE`. Tipe isi berasal dari catatan server. PDF selalu `Content-Disposition: attachment`; gambar `inline`. Berkas dibaca dengan header Authorization (mis. lewat `fetch`), bukan tautan langsung.
+         * @description Mengembalikan isi berkas (foto laporan atau surat booking). Yang boleh membuka: pengunggah dan ADMIN selalu; OB setiap foto; TU dan KALAB foto atau surat yang terlampir pada booking atau laporan tipe ruang yang mereka setujui; MAHASISWA dan ORGANISASI foto `previous_checkout` selama booking mereka di ruang itu `BERLANGSUNG` (BR-11). Selain itu, juga untuk id yang tidak dikenal, dijawab 404 agar keberadaan berkas tidak terungkap. Berkas yang sudah dihapus oleh kebijakan retensi dijawab 410 `GONE`. Tipe isi berasal dari catatan server. PDF selalu `Content-Disposition: attachment`; gambar `inline`. Berkas dibaca dengan header Authorization (mis. lewat `fetch`), bukan tautan langsung.
          */
         get: {
             parameters: {

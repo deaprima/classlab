@@ -14,7 +14,6 @@ export const Route = createFileRoute('/(auth)/sign-in')({
     try {
       signedIn = await ensureSession()
     } catch (_unreachable) {
-      // Server unreachable: show the form anyway; submitting it reports the real error.
       signedIn = false
     }
     if (signedIn) {

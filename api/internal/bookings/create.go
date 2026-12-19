@@ -23,16 +23,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Occurrence is one date of a multi-date request.
 type Occurrence struct {
 	StartAt time.Time
 	EndAt   time.Time
 }
 
 type CreateInput struct {
-	RoomID uuid.UUID
-	// StartAt and EndAt make a single booking; Occurrences make a group of 1 to MaxOccurrences (BR-27).
-	// HasOccurrences tells "occurrences was sent" from "was not", whatever its length.
+	RoomID             uuid.UUID
 	StartAt            time.Time
 	EndAt              time.Time
 	Occurrences        []Occurrence
@@ -46,15 +43,12 @@ type CreateInput struct {
 	IdempotencyKey     string
 }
 
-// CreateResult holds a Booking for a single date and a GroupResult for a multi-date request.
-// Replayed is true when an Idempotency-Key matched an earlier identical request and nothing new was written.
 type CreateResult struct {
 	Booking  *Booking
 	Group    *GroupResult
 	Replayed bool
 }
 
-// window is one date of a request, numbered from 1, in UTC.
 type window struct {
 	no         int
 	start, end time.Time
@@ -71,7 +65,6 @@ func (in CreateInput) windows() []window {
 	return out
 }
 
-// occurrenceTag is the number put on problems: only a multi-date request has dates to tell apart.
 func (in CreateInput) occurrenceTag(w window) int {
 	if in.HasOccurrences {
 		return w.no
@@ -79,10 +72,6 @@ func (in CreateInput) occurrenceTag(w window) int {
 	return 0
 }
 
-// Create files a request (brief 4.1, 4.4). Everything happens in one transaction: the requester's quota
-// lock, then the room row lock, then the checks (type policy, block, letter, capacity, quota, collisions)
-// and finally the rows, their history and the notification. A multi-date request is all or nothing: one
-// date that fails stops the whole request. The exclusion constraint stays behind all of it as the last guard.
 func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateInput) (CreateResult, error) {
 	if !isRequester(actor) {
 		return CreateResult{}, httpx.ErrForbidden
@@ -108,8 +97,8 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 	}
 	wins := in.windows()
 
-	// A retry must get the original answer even after the slot has moved into the past, so this runs before
-	// validation. It is repeated under the room lock to catch two concurrent retries.
+	// Before validation, because a retry must get the original answer even after the slot has
+	// passed.
 	if res, ok, err := s.findReplay(ctx, s.q, actor, in, wins); err != nil || ok {
 		return res, err
 	}
@@ -131,8 +120,7 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 	err := s.pool.WithTx(ctx, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 
-		// The requester lock comes first and is held to commit, so two requests of one requester for
-		// different rooms are counted one after the other. Locks are always taken requester, then room.
+		// Locks are always taken requester first, then room.
 		if err := q.LockRequesterQuota(ctx, actor.UserID.String()); err != nil {
 			return fmt.Errorf("locking booking quota: %w", err)
 		}
@@ -149,7 +137,6 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 			return err
 		}
 
-		// Who may request which type is policy data (BR-17, BR-20), not a role list in code.
 		policy, err := s.types.Get(ctx, string(room.Type))
 		if err != nil {
 			return fmt.Errorf("loading room type policy: %w", err)
@@ -231,9 +218,6 @@ func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateIn
 	return result, nil
 }
 
-// checkRequest applies the checks that need the room and its policy: each date against the type's limits
-// and the room's hours (BR-01, BR-20, BR-29), the head count (BR-21), the details (BR-20) and the letter
-// (BR-18). All problems are reported together; the hours error comes alone because it says which window applies.
 func (s *Service) checkRequest(ctx context.Context, q *dbgen.Queries, actor httpx.Principal, in CreateInput, wins []window,
 	policy roomtypes.Policy, room dbgen.LockRoomRow, now time.Time) error {
 
@@ -253,7 +237,6 @@ func (s *Service) checkRequest(ctx context.Context, q *dbgen.Queries, actor http
 		}
 	}
 
-	// A head count above the room's capacity cannot be seated (BR-21); an auditorium must give one.
 	if in.Participants != nil && int32(*in.Participants) > room.Capacity {
 		problems = append(problems, httpx.ErrorDetail{Field: "participants", Message: fmt.Sprintf("Jumlah peserta melebihi kapasitas ruang (%d).", room.Capacity)})
 	}
@@ -275,8 +258,6 @@ func (s *Service) checkRequest(ctx context.Context, q *dbgen.Queries, actor http
 	return nil
 }
 
-// checkLetter enforces BR-18: a letter is mandatory for organisations and for room types that require one,
-// and whenever one is named it must be the requester's own, a letter, and not yet deleted.
 func (s *Service) checkLetter(ctx context.Context, q *dbgen.Queries, actor httpx.Principal, policy roomtypes.Policy, id *uuid.UUID) ([]httpx.ErrorDetail, error) {
 	required := actor.Role == httpx.RoleOrganisasi || policy.LetterRequired
 	if id == nil {
@@ -294,7 +275,6 @@ func (s *Service) checkLetter(ctx context.Context, q *dbgen.Queries, actor httpx
 	}
 	switch {
 	case row.UploadedBy != actor.UserID:
-		// Someone else's file is reported exactly like a missing one.
 		return []httpx.ErrorDetail{{Field: "letter_attachment_id", Message: "Surat tidak ditemukan."}}, nil
 	case row.Kind != dbgen.AttachmentKindLETTER:
 		return []httpx.ErrorDetail{{Field: "letter_attachment_id", Message: "Lampiran ini bukan surat."}}, nil
@@ -304,9 +284,6 @@ func (s *Service) checkLetter(ctx context.Context, q *dbgen.Queries, actor httpx
 	return nil, nil
 }
 
-// insertRows writes one row per date, with a shared group id when there are several (BR-27), plus the
-// history. A request decided by the system gets two events, MENUNGGU by the requester and DISETUJUI by the
-// system (BR-17); the Idempotency-Key is kept on the first row only.
 func (s *Service) insertRows(ctx context.Context, q *dbgen.Queries, actor httpx.Principal, in CreateInput, wins []window,
 	room dbgen.LockRoomRow, details []byte, decision Decision, now time.Time) ([]dbgen.Booking, error) {
 
@@ -325,8 +302,6 @@ func (s *Service) insertRows(ctx context.Context, q *dbgen.Queries, actor httpx.
 		manual = dbgen.NullManualReason{ManualReason: dbgen.ManualReason(decision.Reason), Valid: true}
 	}
 
-	// A request that waits expires 24 hours after it was made, or when it would have started, whichever is
-	// first; every row of a group shares the value, counted from the earliest date (BR-22).
 	var expires pgtype.Timestamptz
 	if status == dbgen.BookingStatusMENUNGGU {
 		firstStart := wins[0].start
@@ -377,7 +352,7 @@ func (s *Service) insertRows(ctx context.Context, q *dbgen.Queries, actor httpx.
 		}
 		if decision.Mode == ModeAuto {
 			if err := q.CreateBookingEvent(ctx, dbgen.CreateBookingEventParams{
-				BookingID:  row.ID, // no actor: the system decided
+				BookingID:  row.ID,
 				FromStatus: dbgen.NullBookingStatus{BookingStatus: dbgen.BookingStatusMENUNGGU, Valid: true},
 				ToStatus:   dbgen.BookingStatusDISETUJUI, Reason: pgtype.Text{String: autoApprovedReason, Valid: true},
 				Kind: "STATUS", CreatedAt: now,
@@ -389,7 +364,6 @@ func (s *Service) insertRows(ctx context.Context, q *dbgen.Queries, actor httpx.
 	return rows, nil
 }
 
-// resultFor shapes the response: the booking itself for one date, a group summary for a multi-date request.
 func (s *Service) resultFor(ctx context.Context, q *dbgen.Queries, grouped bool, rows []dbgen.Booking) (CreateResult, error) {
 	if !grouped {
 		view, err := q.GetBooking(ctx, rows[0].ID)
@@ -420,9 +394,6 @@ func (s *Service) resultFor(ctx context.Context, q *dbgen.Queries, grouped bool,
 	return CreateResult{Group: &g}, nil
 }
 
-// findReplay returns what an earlier request with the same Idempotency-Key created. Reusing a key for a
-// different request is a client bug, reported as a validation error rather than silently returning an
-// unrelated booking.
 func (s *Service) findReplay(ctx context.Context, q *dbgen.Queries, actor httpx.Principal, in CreateInput, wins []window) (CreateResult, bool, error) {
 	if in.IdempotencyKey == "" {
 		return CreateResult{}, false, nil
@@ -454,7 +425,6 @@ func (s *Service) findReplay(ctx context.Context, q *dbgen.Queries, actor httpx.
 	return res, true, nil
 }
 
-// sameRequest compares a stored request with a new one field by field.
 func sameRequest(rows []dbgen.Booking, in CreateInput, wins []window) bool {
 	if len(rows) != len(wins) || rows[0].GroupID.Valid != in.HasOccurrences {
 		return false
@@ -484,7 +454,7 @@ func sameRequest(rows []dbgen.Booking, in CreateInput, wins []window) bool {
 	return true
 }
 
-// sameJSON compares two JSON values by meaning, so key order and spacing do not matter; a missing value is {}.
+// sameJSON compares by meaning, so key order and spacing do not matter.
 func sameJSON(stored []byte, sent json.RawMessage) bool {
 	decode := func(b []byte) any {
 		var v any
@@ -496,7 +466,6 @@ func sameJSON(stored []byte, sent json.RawMessage) bool {
 	return reflect.DeepEqual(decode(stored), decode(sent))
 }
 
-// validateCommon applies the field rules shared by creating and editing a booking.
 func validateCommon(purpose string, participants *int, notes, letterNumber *string) []httpx.ErrorDetail {
 	var problems []httpx.ErrorDetail
 	if n := utf8.RuneCountInString(purpose); n < 1 || n > maxPurposeRunes {
@@ -514,7 +483,6 @@ func validateCommon(purpose string, participants *int, notes, letterNumber *stri
 	return problems
 }
 
-// overlapsWithinRequest refuses dates of one request that overlap each other (BR-27).
 func overlapsWithinRequest(wins []window, grouped bool) []httpx.ErrorDetail {
 	if !grouped || len(wins) < 2 {
 		return nil

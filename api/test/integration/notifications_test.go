@@ -14,7 +14,6 @@ import (
 	"classlab/api/internal/config"
 )
 
-// insertNotification writes a notification straight into the database for the user.
 func (e *env) insertNotification(userID, title string, createdAt time.Time, read bool) string {
 	e.t.Helper()
 	var readAt *time.Time
@@ -107,7 +106,6 @@ func TestMarkNotificationRead(t *testing.T) {
 		t.Errorf("read response = %v", res.json())
 	}
 
-	// Marking again is harmless and keeps the first timestamp.
 	e.clock.Add(time.Hour)
 	tok = bearer(e.login(mahasiswaA).accessToken) // the old token expired with the clock jump
 	res = e.do("POST", "/api/v1/notifications/"+mine+"/read", nil, tok)
@@ -116,7 +114,6 @@ func TestMarkNotificationRead(t *testing.T) {
 		t.Errorf("read_at moved from %v to %v on a repeat", first, res.json()["read_at"])
 	}
 
-	// Another user's notification and a missing one look the same, and the former stays untouched.
 	for name, id := range map[string]string{"someone else's": theirs, "missing": "00000000-0000-4000-8000-0000000000aa", "malformed": "x"} {
 		if res := e.do("POST", "/api/v1/notifications/"+id+"/read", nil, tok); res.Code != http.StatusNotFound {
 			t.Errorf("%s: %d; want 404", name, res.Code)
@@ -155,15 +152,11 @@ func TestMarkAllNotificationsRead(t *testing.T) {
 	}
 }
 
-// --- live stream -----------------------------------------------------------------------------
-
 type sseFrame struct {
 	event, id, data string
 	comment         bool
 }
 
-// stream is an open GET /notifications/stream, read through a real HTTP server because the
-// recorder used elsewhere cannot flush.
 type stream struct {
 	t      *testing.T
 	frames chan sseFrame
@@ -228,7 +221,6 @@ func (e *env) openStream(token string) *stream {
 	return s
 }
 
-// next returns the next frame, failing the test if none arrives or the stream has ended.
 func (s *stream) next() sseFrame {
 	s.t.Helper()
 	select {
@@ -243,7 +235,6 @@ func (s *stream) next() sseFrame {
 	}
 }
 
-// nextEvent skips keep-alive comments.
 func (s *stream) nextEvent() sseFrame {
 	s.t.Helper()
 	for {
@@ -292,7 +283,6 @@ func TestNotificationStreamDeliversOnlyToTheRecipient(t *testing.T) {
 		t.Fatalf("student's first frame = %+v; want ready with 0 unread", f)
 	}
 
-	// A booking notifies the approvers, not the student who made it.
 	booking := idOf(e.postBooking(student, e.freshRoom(), at(tue, "08:00"), at(tue, "10:00"), nil))
 	f := tu.nextEvent()
 	if f.event != "notification" || f.json()["type"] != "BOOKING_CREATED" || f.json()["ref_id"] != booking {
@@ -306,7 +296,6 @@ func TestNotificationStreamDeliversOnlyToTheRecipient(t *testing.T) {
 		t.Errorf("frame id %q / body id %v; want the stored notification %s", f.id, f.json()["id"], dbID)
 	}
 
-	// The decision reaches the student; had the earlier notification leaked to them, it would arrive first.
 	mustStatus(t, e.action(tuTok, booking, "approve", nil), http.StatusOK)
 	if f := stu.nextEvent(); f.event != "notification" || f.json()["type"] != "BOOKING_APPROVED" {
 		t.Fatalf("student's frame = %+v; want BOOKING_APPROVED as the first notification", f)
@@ -317,9 +306,8 @@ func TestNotificationStreamIgnoresRolledBackNotifications(t *testing.T) {
 	e := newEnv(t)
 	student := e.login(mahasiswaA).accessToken
 	tu := e.openStream(e.tuToken())
-	tu.nextEvent() // ready
+	tu.nextEvent()
 
-	// With the notification insert failing, the whole booking rolls back and nothing is announced.
 	if _, err := e.pool.Exec(t.Context(), `CREATE FUNCTION boom() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$ LANGUAGE plpgsql;
 		CREATE TRIGGER boom BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION boom()`); err != nil {
 		t.Fatal(err)
@@ -351,7 +339,7 @@ func TestNotificationStreamRequiresAuthentication(t *testing.T) {
 func TestNotificationStreamKeepAliveAndLifetime(t *testing.T) {
 	e := newEnv(t, func(c *config.Config) {
 		c.SSEHeartbeat = 20 * time.Millisecond
-		c.JWTAccessExpiry = 1500 * time.Millisecond // also the stream lifetime; tokens follow the frozen test clock (whole seconds)
+		c.JWTAccessExpiry = 1500 * time.Millisecond
 	})
 	s := e.openStream(e.login(mahasiswaA).accessToken)
 	if f := s.next(); f.event != "ready" {
@@ -373,12 +361,11 @@ func TestNotificationStreamKeepAliveAndLifetime(t *testing.T) {
 	s.expectEnd()
 }
 
-// If the listener loses its connection, streams are told to refetch once it is back.
 func TestNotificationStreamResyncsAfterListenerRecovers(t *testing.T) {
 	e := newEnv(t)
 	student := e.login(mahasiswaA).accessToken
 	tu := e.openStream(e.tuToken())
-	tu.nextEvent() // ready
+	tu.nextEvent()
 
 	var killed int
 	if err := e.pool.QueryRow(t.Context(),

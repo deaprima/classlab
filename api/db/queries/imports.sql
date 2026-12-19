@@ -3,7 +3,6 @@ INSERT INTO imports (kind, uploaded_by, file_name, file_sha256, semester, summar
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id;
 
--- A file that was applied and not rolled back cannot be applied again (BR-23, BR-24).
 -- name: ImportAlreadyApplied :one
 SELECT EXISTS (
   SELECT 1 FROM imports WHERE kind = $1 AND file_sha256 = $2 AND status = 'COMMITTED'
@@ -22,11 +21,10 @@ LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 SELECT count(*) FROM imports i
 WHERE (sqlc.narg(kind)::import_kind IS NULL OR i.kind = sqlc.narg(kind)::import_kind);
 
--- Serialises student imports so two of them cannot each plan "create" for the same identifier.
+-- Serialises imports, so two of them cannot both plan to create the same identifier.
 -- name: LockUserImport :exec
 SELECT pg_advisory_xact_lock(hashtextextended('import-users', 0));
 
--- Existing accounts for a whole file in one round trip, so planning does not cost a query per row.
 -- name: ListUsersByIdentifiers :many
 SELECT id, identifier, role, is_active
 FROM users
@@ -37,8 +35,7 @@ SELECT id, identifier, lower(email)::text AS email
 FROM users
 WHERE lower(email) = ANY(sqlc.arg(emails)::text[]);
 
--- An import updates the name and email of an existing student and reactivates the account; it never
--- touches the password (BR-24). An empty email in the file leaves the stored one alone.
+-- Never touches the password; an empty email keeps the stored one (BR-24).
 -- name: UpdateImportedStudent :exec
 UPDATE users SET
   name       = sqlc.arg(name),
@@ -51,15 +48,12 @@ WHERE id = sqlc.arg(id) AND role = 'MAHASISWA';
 INSERT INTO user_courses (user_id, import_id, semester, course_code, course_name, class_name, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7);
 
--- Rooms a schedule file refers to, by the code printed on the door. Inactive rooms come back too so the
--- import can say "inactive" rather than "unknown"; deleted ones do not.
+-- Inactive rooms are included, so the import can say "inactive" rather than "unknown".
 -- name: ListRoomsByCodes :many
 SELECT id, code, is_active
 FROM rooms
 WHERE org_unit_id = sqlc.arg(org_unit_id) AND code = ANY(sqlc.arg(codes)::text[]) AND deleted_at IS NULL;
 
--- Everything already in the way, for all rooms of the file at once. Both lists are ordered by start so the
--- import can search them instead of comparing every pair.
 -- name: ListSchedulesInRange :many
 SELECT id, room_id, title, source, start_at, end_at
 FROM room_schedules
@@ -78,8 +72,6 @@ ORDER BY room_id, start_at;
 INSERT INTO room_schedules (room_id, title, start_at, end_at, source, created_by, import_id, created_at, updated_at)
 VALUES ($1, $2, $3, $4, 'AKADEMIK', $5, $6, $7, $7);
 
--- An academic schedule always wins over a request (BR-23). Only a booking still waiting or approved is
--- cancelled; one that is under way is an import error and never reaches this statement.
 -- name: CancelBookingForImport :execrows
 UPDATE bookings SET
   status = 'DIBATALKAN', decided_by = sqlc.arg(decided_by), decided_at = sqlc.arg(now),
@@ -89,7 +81,6 @@ WHERE id = sqlc.arg(id) AND status IN ('MENUNGGU', 'DISETUJUI');
 -- name: GetImportForUpdate :one
 SELECT id, kind, status FROM imports WHERE id = $1 FOR UPDATE;
 
--- Rollback removes what has not started; meetings that already took place stay as history.
 -- name: DeleteUpcomingImportSchedules :execrows
 DELETE FROM room_schedules WHERE import_id = $1 AND start_at > $2;
 

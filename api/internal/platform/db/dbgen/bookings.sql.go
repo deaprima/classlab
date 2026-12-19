@@ -24,8 +24,7 @@ type CountActiveRequestsParams struct {
 	EndAt       time.Time `json:"end_at"`
 }
 
-// What counts against the quota: live requests that are not over yet. A multi-date group counts once
-// (BR-15, BR-27).
+// A multi-date group counts once (BR-27).
 func (q *Queries) CountActiveRequests(ctx context.Context, arg CountActiveRequestsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countActiveRequests, arg.RequesterID, arg.EndAt)
 	var count int64
@@ -183,8 +182,6 @@ type CreateBookingEventParams struct {
 	Changes    []byte            `json:"changes"`
 }
 
-// actor_id is NULL when the system acts (auto-approval, jobs); kind is STATUS or EDITED, and changes
-// holds { field: { from, to } } for an edit (BR-26).
 func (q *Queries) CreateBookingEvent(ctx context.Context, arg CreateBookingEventParams) error {
 	_, err := q.db.Exec(ctx, createBookingEvent,
 		arg.BookingID,
@@ -321,8 +318,6 @@ type GetBookingRow struct {
 	RequesterName        string                `json:"requester_name"`
 }
 
-// Reads that serve the API join the room and requester in one query, so list pages never go N+1.
-// occurrence_count is how many rows share the booking's group (0 for a booking that is not in one).
 func (q *Queries) GetBooking(ctx context.Context, id uuid.UUID) (GetBookingRow, error) {
 	row := q.db.QueryRow(ctx, getBooking, id)
 	var i GetBookingRow
@@ -424,8 +419,7 @@ ORDER BY created_at,
          id
 `
 
-// Events written in one instant would tie on created_at; the status they leave from follows the
-// lifecycle (new -> MENUNGGU -> DISETUJUI -> final), which gives a stable order without a sequence column.
+// Events of one instant tie on created_at; the lifecycle order breaks the tie.
 func (q *Queries) ListBookingEvents(ctx context.Context, bookingID uuid.UUID) ([]BookingEvent, error) {
 	rows, err := q.db.Query(ctx, listBookingEvents, bookingID)
 	if err != nil {
@@ -540,7 +534,6 @@ type ListBookingsRow struct {
 	RequesterName        string                `json:"requester_name"`
 }
 
-// queue_order sorts the approvers' queue: the request that expires soonest first (BR-22).
 func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]ListBookingsRow, error) {
 	rows, err := q.db.Query(ctx, listBookings,
 		arg.RequesterID,
@@ -617,7 +610,6 @@ const listGroupBookings = `-- name: ListGroupBookings :many
 SELECT id, room_id, requester_id, start_at, end_at, purpose, participants, notes, status, decided_by, decided_at, decision_reason, idempotency_key, created_at, updated_at, details, group_id, occurrence_no, expires_at, edited_at, checked_in_at, checked_out_at, checkout_condition, checkout_note, checkout_attachment_id, approval_mode, manual_reason, letter_attachment_id, letter_number FROM bookings WHERE group_id = $1 ORDER BY occurrence_no
 `
 
-// Plain rows of one group, for comparing a replayed request with what was stored.
 func (q *Queries) ListGroupBookings(ctx context.Context, groupID pgtype.UUID) ([]Booking, error) {
 	rows, err := q.db.Query(ctx, listGroupBookings, groupID)
 	if err != nil {
@@ -683,7 +675,6 @@ type ListUserCoursesRow struct {
 	ClassName  pgtype.Text `json:"class_name"`
 }
 
-// The requester's course context for an approver looking at a booking (BR-24); latest semester first.
 func (q *Queries) ListUserCourses(ctx context.Context, userID uuid.UUID) ([]ListUserCoursesRow, error) {
 	rows, err := q.db.Query(ctx, listUserCourses, userID)
 	if err != nil {
@@ -713,7 +704,6 @@ const loadBooking = `-- name: LoadBooking :one
 SELECT id, room_id, requester_id, start_at, end_at, purpose, participants, notes, status, decided_by, decided_at, decision_reason, idempotency_key, created_at, updated_at, details, group_id, occurrence_no, expires_at, edited_at, checked_in_at, checked_out_at, checkout_condition, checkout_note, checkout_attachment_id, approval_mode, manual_reason, letter_attachment_id, letter_number FROM bookings WHERE id = $1
 `
 
-// Plain row, for the transition checks done after the room lock is held.
 func (q *Queries) LoadBooking(ctx context.Context, id uuid.UUID) (Booking, error) {
 	row := q.db.QueryRow(ctx, loadBooking, id)
 	var i Booking
@@ -755,8 +745,7 @@ const lockGroupBookings = `-- name: LockGroupBookings :many
 SELECT id, room_id, requester_id, start_at, end_at, purpose, participants, notes, status, decided_by, decided_at, decision_reason, idempotency_key, created_at, updated_at, details, group_id, occurrence_no, expires_at, edited_at, checked_in_at, checked_out_at, checkout_condition, checkout_note, checkout_attachment_id, approval_mode, manual_reason, letter_attachment_id, letter_number FROM bookings WHERE group_id = $1 ORDER BY occurrence_no FOR UPDATE
 `
 
-// Every row of a multi-date request, locked, in date order (BR-27). Approving, rejecting and cancelling a
-// group read it first so two such actions cannot interleave.
+// Locked in date order, so two decisions on one group cannot interleave (BR-27).
 func (q *Queries) LockGroupBookings(ctx context.Context, groupID pgtype.UUID) ([]Booking, error) {
 	rows, err := q.db.Query(ctx, lockGroupBookings, groupID)
 	if err != nil {
@@ -811,8 +800,7 @@ const lockRequesterQuota = `-- name: LockRequesterQuota :exec
 SELECT pg_advisory_xact_lock(hashtextextended('booking-quota:' || $1::text, 0))
 `
 
-// Serialises one requester's booking creations so the quota check below cannot be raced by two
-// requests for different rooms. An advisory lock leaves the users row itself free for other writers.
+// Serialises one requester's creations, so parallel requests cannot exceed the quota (BR-15).
 func (q *Queries) LockRequesterQuota(ctx context.Context, dollar_1 string) error {
 	_, err := q.db.Exec(ctx, lockRequesterQuota, dollar_1)
 	return err
@@ -861,8 +849,6 @@ type UpdateBookingEditParams struct {
 	ID                 uuid.UUID          `json:"id"`
 }
 
-// An edit rewrites everything an owner may change together with the state it leads to (BR-26), so the
-// row is never half-edited. A booking sent back to MENUNGGU loses its earlier decision.
 func (q *Queries) UpdateBookingEdit(ctx context.Context, arg UpdateBookingEditParams) (Booking, error) {
 	row := q.db.QueryRow(ctx, updateBookingEdit,
 		arg.StartAt,

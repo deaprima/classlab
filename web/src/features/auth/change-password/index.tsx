@@ -30,14 +30,9 @@ import { SignOutDialog } from '@/components/sign-out-dialog'
 import { AuthLayout } from '../auth-layout'
 
 type ChangePasswordProps = {
-  /** Page to open after the change; defaults to the beranda. */
   redirectTo?: string
 }
 
-/**
- * The only page an account with a temporary password may use (the API forbids everything else),
- * but any signed-in user can open it to change their password.
- */
 export function ChangePassword({ redirectTo }: ChangePasswordProps) {
   const router = useRouter()
   const forced = useAuthStore((state) => state.auth.user?.must_change_password)
@@ -70,7 +65,6 @@ export function ChangePassword({ redirectTo }: ChangePasswordProps) {
         current_password: 'current_password',
         new_password: 'new_password',
       })
-      // A wrong current password is a 422 on its field; 429 and the like carry no field.
       if (unmatched.length > 0 || details.length === 0) {
         form.setError('root', { message: getErrorMessage(error) })
       }

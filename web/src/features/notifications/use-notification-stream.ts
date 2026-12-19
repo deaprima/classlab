@@ -13,12 +13,7 @@ import { useNotificationStreamStore } from './stream-store'
 const MIN_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 30_000
 
-/**
- * Keeps one live notification stream open while signed in. It reads the SSE
- * response with fetch, because EventSource cannot send the bearer token. The server closes the
- * stream before the token expires, so reconnecting usually hits 401 once and refreshes. While the
- * stream is down, `connected` is false and the notification queries fall back to polling.
- */
+// fetch, because EventSource cannot send the bearer token.
 export function useNotificationStream() {
   const queryClient = useQueryClient()
   const router = useRouter()
@@ -34,7 +29,8 @@ export function useNotificationStream() {
         setConnected(true)
         const { unread } = JSON.parse(e.data) as { unread: number }
         queryClient.setQueryData(queryKeys.notifications.unreadCount, unread)
-        // Events are not replayed, so anything that arrived while disconnected is fetched again.
+        // Events are not replayed, so anything that arrived while disconnected
+        // is fetched again.
         queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all })
       } else if (e.event === 'notification') {
         const n = JSON.parse(e.data) as AppNotification
@@ -66,7 +62,6 @@ export function useNotificationStream() {
   }, [userId, queryClient, router])
 }
 
-/** A notification means something else changed too: refresh what it is about. */
 function invalidateFor(queryClient: QueryClient, n: AppNotification) {
   queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all })
   if (n.ref_type === 'BOOKING') {
@@ -100,15 +95,12 @@ async function runStream(
       })
 
       if (res.status === 401) {
-        // Expected after the server ends a stream at token expiry. A second 401 in a row means the
-        // session itself is gone; the axios interceptor handles the redirect on the next request.
         if (refreshedOnce) return
         refreshedOnce = true
         await refreshAccessToken()
         continue
       }
       if (res.status === 429) {
-        // Too many tabs open; poll instead and try again later.
         waitMs = Number(res.headers.get('Retry-After') ?? 30) * 1000
         throw new Error('notification stream limit reached')
       }
@@ -131,8 +123,6 @@ async function runStream(
         if (done) break
         parse(value)
       }
-      // A healthy stream the server ended (reconnect event, shutdown) is reopened right away; one
-      // that closed before becoming ready backs off like an error.
       if (gotReady) waitMs = 0
       else backoff = Math.min(backoff * 2, MAX_BACKOFF_MS)
     } catch (error) {

@@ -3,7 +3,6 @@ import { cn } from '@/lib/utils'
 type SegmentOption<T extends string> = {
   value: T
   label: string
-  /** Figma `Show Count`. */
   count?: number
 }
 
@@ -15,7 +14,6 @@ type SegmentedControlProps<T extends string> = {
   className?: string
 }
 
-/** Figma `Segmented Control`: 2 to 4 Tab Items; the active one is a black pill. Switches a view in place. */
 export function SegmentedControl<T extends string>({
   value,
   onValueChange,

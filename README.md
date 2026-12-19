@@ -13,12 +13,12 @@ Ruang kelas, laboratorium, dan ruang khusus dalam satu aplikasi web: real-time a
 
 [![CI](https://github.com/deaprima/classlab/actions/workflows/ci.yml/badge.svg)](https://github.com/deaprima/classlab/actions/workflows/ci.yml)
 [![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-EA580C.svg)](LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](api/go.mod)
+[![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](api/go.mod)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](web/package.json)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-4169E1?logo=postgresql&logoColor=white)](docker-compose.yml)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white)](api/openapi.yaml)
 
-[Quick start](#quick-start) · [Fitur](#fitur) · [Arsitektur](#arsitektur) · [Deployment](#deployment) · [Kontribusi](#kontribusi)
+[Quick start](#quick-start) · [Tampilan](#tampilan) · [Fitur](#fitur) · [Arsitektur](#arsitektur) · [Deployment](#deployment) · [Kontribusi](#kontribusi)
 
 </div>
 
@@ -32,6 +32,59 @@ Peminjaman ruang kampus umumnya masih dilakukan secara manual. Informasi keterse
 - **Persetujuan yang jelas.** Setiap tipe ruang memiliki aturan dan penyetuju masing-masing, dan status pengajuan selalu dapat dipantau.
 - **Pemakaian aktual tercatat.** Ruang yang dipesan tetapi tidak dipakai dilepas secara otomatis, sedangkan ruang yang dipakai memiliki bukti check-in dan check-out.
 - **Akuntabilitas.** Kerusakan dan pelanggaran dapat ditelusuri hingga ke pengajuan asalnya.
+
+## Tampilan
+
+ClassLab belum memiliki demo online. Tangkapan layar berikut diambil dari aplikasi yang berjalan di lokal dengan data contoh.
+
+<img src="assets/screenshots/jadwal-ruang.png" alt="Halaman Jadwal Ruang: pencarian ruang kosong di kiri, jadwal mingguan ruang di kanan, dan slot yang dipilih siap diajukan">
+
+<p align="center"><em>Jadwal Ruang: cari ruang kosong, pilih jam pada jadwal mingguan, lalu ajukan.</em></p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/persetujuan.png" alt="Antrean persetujuan TU beserta detail pengajuan">
+      <p><b>Persetujuan.</b> Antrean diurutkan dari pengajuan yang paling cepat kedaluwarsa.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/papan-ruang.png" alt="Papan Ruang yang menampilkan pemakaian seluruh ruang dalam satu hari">
+      <p><b>Papan Ruang.</b> Pemakaian seluruh ruang dalam satu hari.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/laporan-kerusakan.png" alt="Papan laporan kerusakan dengan kolom Baru, Diterima, Diproses, dan Selesai">
+      <p><b>Laporan kerusakan.</b> Setiap laporan bergerak dari Baru hingga Selesai.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/beranda-admin-gelap.png" alt="Beranda admin dalam dark mode">
+      <p><b>Beranda admin.</b> Ringkasan sistem, dalam dark mode.</p>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="25%" valign="top"><img src="assets/screenshots/mobile-beranda.png" alt="Beranda mahasiswa di ponsel"></td>
+    <td width="25%" valign="top"><img src="assets/screenshots/mobile-jadwal.png" alt="Pencarian ruang kosong di ponsel"></td>
+    <td width="25%" valign="top"><img src="assets/screenshots/mobile-pengajuan.png" alt="Daftar pengajuan mahasiswa di ponsel"></td>
+    <td width="25%" valign="top"><img src="assets/screenshots/mobile-check-in.png" alt="Check-in berhasil di ponsel beserta foto kondisi ruang sebelumnya"></td>
+  </tr>
+  <tr>
+    <td align="center">Beranda</td>
+    <td align="center">Cari ruang kosong</td>
+    <td align="center">Pengajuan saya</td>
+    <td align="center">Check-in QR</td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Halaman landing</b></summary>
+
+<img src="assets/screenshots/landing.png" alt="Halaman landing ClassLab">
+
+</details>
 
 ## Fitur
 
@@ -157,6 +210,22 @@ pnpm run dev                # web di http://localhost:5173
 
 Pastikan API berjalan dengan: `curl http://localhost:8080/health`.
 
+### Akun demo
+
+`make seed` membuat akun berikut. Semuanya memakai password `classlab-dev-2026`.
+
+| Peran | NIM / NIP |
+|---|---|
+| Admin | `197501012000011001` |
+| TU | `198203152008012002` |
+| Kalab | `197805202005011003` |
+| OB | `199001102015011003` |
+| Organisasi | `HIMA-TI` |
+| Mahasiswa | `2021101001` sampai `2021101005` |
+
+> [!WARNING]
+> Akun ini hanya untuk development. Password-nya tercantum di repositori publik, sehingga seed ditolak di production dan server menolak start selama akun seed masih aktif.
+
 <details>
 <summary><b>Tanpa <code>make</code> (Windows PowerShell)</b></summary>
 
@@ -193,12 +262,19 @@ cd web ; pnpm install ; pnpm run dev                  # web di http://localhost:
 make lint
 make test                       # backend test membutuhkan Docker (testcontainers)
 cd web && pnpm run build
-cd web && pnpm run smoke:e2e    # alur pengajuan hingga riwayat pada API dan Postgres sungguhan
+cd web && pnpm run smoke:e2e    # empat alur utama pada API dan Postgres sungguhan
 ```
 
 Frontend test berjalan di browser sungguhan. Pada penggunaan pertama, unduh Chromium: `cd web && pnpm exec playwright install chromium chromium-headless-shell`.
 
-`smoke:e2e` membutuhkan container `classlab-postgres` yang aktif dan Go. Skrip ini membuat ulang database terpisah `classlab_e2e` (data development tidak terpengaruh), menjalankan API di port 8091 dan web di port 5199, kemudian mengeksekusi satu alur booking ruang Lab: pengajuan, approval Kalab, check-in melalui link QR, check-out dengan foto dari fake camera Chromium, dan riwayat. Jam server dan browser dikunci ke besok pukul 08:50 WIB melalui `DEV_CLOCK_START`, sehingga tes dapat dijalankan kapan saja. Screenshot dari langkah yang gagal disimpan di `SMOKE_SHOTS` (default: folder temp OS, `classlab-e2e`).
+`smoke:e2e` membutuhkan container `classlab-postgres` yang aktif dan Go. Skrip ini membuat ulang database terpisah `classlab_e2e` (data development tidak terpengaruh), menjalankan API di port 8091 dan web di port 5199, kemudian mengeksekusi empat alur:
+
+1. Booking ruang lab: pengajuan, approval Kalab, check-in melalui link QR, check-out dengan foto, hingga riwayat.
+2. Check-out dengan laporan kerusakan yang muncul di papan laporan Kalab.
+3. Penolakan dengan alasan yang sampai ke notifikasi mahasiswa.
+4. Impor jadwal akademik oleh TU yang membatalkan booking yang bentrok.
+
+Jam server dan browser dikunci ke besok pukul 08:50 WIB melalui `DEV_CLOCK_START`, sehingga tes dapat dijalankan kapan saja. Screenshot dari langkah yang gagal disimpan di `SMOKE_SHOTS` (default: folder temp OS, `classlab-e2e`).
 
 `DEV_CLOCK_START` (lihat `.env.example`) juga dapat dipakai untuk pengujian manual, misalnya untuk mencoba check-in di luar jam operasional. Server menolak untuk start apabila nilai ini diisi saat `APP_ENV=production`.
 
@@ -221,10 +297,14 @@ Panduan lengkap, termasuk update, backup, dan restore, tersedia di [deploy/READM
 
 | Dokumen | Isi |
 |---|---|
+| [docs/business-rules.md](docs/business-rules.md) | Aturan bisnis BR-01 sampai BR-29, status booking, dan konkurensi |
+| [web/README.md](web/README.md) | Perintah dan konfigurasi frontend |
 | [deploy/README.md](deploy/README.md) | Instalasi dan update di server, backup dan restore |
 | [deploy/RUNBOOK.md](deploy/RUNBOOK.md) | Penanganan gangguan, rotasi secret, rollback |
+| [deploy/CHECKLIST.md](deploy/CHECKLIST.md) | Checklist go-live dan rilis |
 | [api/db/ERD.md](api/db/ERD.md) | Diagram relasi tabel database |
 | [api/openapi.yaml](api/openapi.yaml) | Kontrak API (OpenAPI 3.1) |
+| [CHANGELOG.md](CHANGELOG.md) | Catatan perubahan tiap versi |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Panduan berkontribusi |
 | [SECURITY.md](SECURITY.md) | Prosedur pelaporan celah keamanan |
 

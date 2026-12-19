@@ -22,7 +22,6 @@ func TestTemporaryPasswordHasRequestedLengthAndAlphabet(t *testing.T) {
 		}
 		seen[p] = true
 	}
-	// 56^10 possibilities: a repeat in 200 draws means the source is not random.
 	if len(seen) != 200 {
 		t.Errorf("only %d distinct passwords in 200 draws", len(seen))
 	}

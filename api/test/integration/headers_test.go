@@ -4,8 +4,6 @@ import (
 	"testing"
 )
 
-// Every response carries nosniff, not just the file downloads: an error body or a JSON list must not be
-// something a browser may reinterpret.
 func TestResponsesAreNoSniff(t *testing.T) {
 	e := newEnv(t)
 	for name, res := range map[string]response{

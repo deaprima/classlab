@@ -65,7 +65,6 @@ const route = getRouteApi('/_authenticated/schedule')
 
 const NONE: Ranges = {}
 
-/** Jadwal Ruang (Figma): find a free room on the left, see its week on the right. */
 export function Schedule() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -82,7 +81,6 @@ export function Schedule() {
   const end = search.end ?? fallback.end
   const rangeOk = isValidRange(start, end)
 
-  // Requesters see the types they can book; everyone else (TU, Kalab, OB, Admin) sees them all.
   const policies = useMemo(() => {
     const all = policiesQuery.data ?? []
     const own = role ? requestablePolicies(all, role) : []
@@ -115,8 +113,6 @@ export function Schedule() {
       replace: true,
     })
 
-  // The search covers every hour any room on offer can be booked (Auditorium until 22:00, a room's own
-  // longer hours), and always the range already chosen, so a range from the link stays selectable.
   const searchHours = searchWindow([
     ...policies,
     ...(availability.data ?? []).map((r) => r.operating_hours),
@@ -124,7 +120,6 @@ export function Schedule() {
   ])
   const times = slotTimes(searchHours.open, searchHours.close)
 
-  // The slots picked belong to one room: choosing another room starts over.
   const [picked, setPicked] = useState<{ roomId: string; ranges: Ranges }>({
     roomId: '',
     ranges: {},

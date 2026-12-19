@@ -23,11 +23,10 @@ import (
 
 const pgUniqueViolation = "23505"
 
-// Options are the settings the service reads from configuration.
 type Options struct {
 	Limits             Limits
 	TempPasswordLength int
-	MaxWeeks           int // meetings one schedule line may expand to (IMPORT_MAX_WEEKS)
+	MaxWeeks           int
 }
 
 type Service struct {
@@ -45,7 +44,6 @@ func NewService(pool *db.Pool, hasher *password.Hasher, clk clock.Clock, notifie
 	return &Service{pool: pool, q: dbgen.New(pool), hasher: hasher, clock: clk, opts: opts, log: log, notifier: notifier}
 }
 
-// Limits returns the upload limits so the HTTP layer can bound the request body.
 func (s *Service) Limits() Limits { return s.opts.Limits }
 
 var errPlanChanged = httpx.NewCustomError(http.StatusConflict, "IMPORT_PLAN_CHANGED",
@@ -54,7 +52,6 @@ var errPlanChanged = httpx.NewCustomError(http.StatusConflict, "IMPORT_PLAN_CHAN
 var errAlreadyApplied = httpx.NewCustomError(http.StatusConflict, "IMPORT_ALREADY_APPLIED",
 	"File ini sudah pernah diterapkan.", nil, httpx.ErrInvalidState)
 
-// invalidImport is the 422 for a file with problems; details name each line and column.
 func invalidImport(problems []RowError) error {
 	details := make([]httpx.ErrorDetail, len(problems))
 	for i, p := range problems {
@@ -64,7 +61,6 @@ func invalidImport(problems []RowError) error {
 		"File impor memuat data yang tidak valid; tidak ada yang disimpan.", details, httpx.ErrValidation)
 }
 
-// fileError turns a parse failure into the API error, passing other errors through.
 func fileError(err error) error {
 	var fe *FileError
 	if errors.As(err, &fe) {
@@ -73,14 +69,11 @@ func fileError(err error) error {
 	return err
 }
 
-// isAlreadyAppliedRace recognises the unique index that keeps one COMMITTED import per file hash. It
-// fires when two applies of the same file race past the check in front of it.
 func isAlreadyAppliedRace(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation && pgErr.ConstraintName == "imports_kind_hash_uniq"
 }
 
-// Import is the API representation of one row of the import history.
 type Import struct {
 	ID           uuid.UUID       `json:"id"`
 	Kind         string          `json:"kind"`
@@ -100,7 +93,7 @@ type Uploader struct {
 }
 
 type ListFilter struct {
-	Kind    string // optional: SCHEDULES or USERS
+	Kind    string
 	Page    int
 	PerPage int
 }
@@ -109,7 +102,6 @@ func mayImport(actor httpx.Principal) bool {
 	return actor.HasRole(httpx.RoleTU, httpx.RoleAdmin)
 }
 
-// List returns the import history, newest first.
 func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter) ([]Import, int64, error) {
 	if !mayImport(actor) {
 		return nil, 0, httpx.ErrForbidden

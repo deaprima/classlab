@@ -1,6 +1,4 @@
--- pg_notify runs in the same statement as the insert, and Postgres delivers it only when the
--- transaction commits. So the live stream hears about a notification exactly when it becomes
--- visible, and never about one whose transaction rolled back. Payload: "<user_id>:<notification_id>".
+-- pg_notify is delivered only on commit, so a rolled-back notification is never announced.
 
 -- name: CreateNotification :exec
 WITH n AS (
@@ -10,9 +8,6 @@ WITH n AS (
 )
 SELECT pg_notify('classlab_notifications', user_id::text || ':' || id::text) FROM n;
 
--- One statement for every active approver of a room type (the roles in its policy's approver_roles, BR-10),
--- so a new booking cannot reach only some approvers.
--- exclude_user_id keeps people from being notified about what they did themselves.
 -- name: CreateNotificationForApprovers :exec
 WITH n AS (
   INSERT INTO notifications (user_id, type, title, body, ref_type, ref_id, created_at)
@@ -44,7 +39,6 @@ SELECT id, user_id, type, title, body, ref_type, ref_id, read_at, created_at
 FROM notifications
 WHERE id = $1 AND user_id = $2;
 
--- Marking an already-read notification keeps its original read_at.
 -- name: MarkNotificationRead :one
 UPDATE notifications SET read_at = COALESCE(read_at, $3)
 WHERE id = $1 AND user_id = $2

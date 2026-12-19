@@ -18,9 +18,6 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register mounts the room routes on a router that is already behind httpx.Authenticate.
-// Reads are open to every role. Writes need TU, KALAB or ADMIN here, and the service then requires the
-// actor to manage the specific room type (brief BR-10).
 func (h *Handler) Register(r chi.Router) {
 	r.Get("/", h.list)
 	r.Get("/{id}", h.get)
@@ -162,7 +159,6 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// parseID treats a malformed id as "not found": it can never match a row.
 func parseID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {

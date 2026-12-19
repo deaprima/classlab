@@ -106,7 +106,6 @@ describe('ViolationsDialog', () => {
     await expect
       .element(screen.getByText(/di-annul: Salah catat/))
       .toBeVisible()
-    // Only the active violation can be annulled.
     expect(
       screen.getByRole('button', { name: /^Annul/ }).elements()
     ).toHaveLength(1)

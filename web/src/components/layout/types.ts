@@ -5,7 +5,6 @@ type BaseNavItem = {
   title: string
   badge?: string
   icon?: React.ElementType
-  /** Roles that see this item; omitted means every signed-in user. */
   roles?: readonly UserRole[]
 }
 

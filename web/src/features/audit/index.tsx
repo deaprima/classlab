@@ -47,7 +47,6 @@ import {
 const route = getRouteApi('/_authenticated/admin/audit')
 const PER_PAGE = 10
 
-/** "Audit Log" (Figma): who did what and when, with the state before and after of the selected entry. */
 export function Audit() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -55,7 +54,6 @@ export function Audit() {
   const now = useNow(60_000)
   const [popup, setPopup] = useState<AuditLog | null>(null)
   const range: RangeKey = search.range ?? 'week'
-  // A minute is fine-grained enough to keep the query key stable while the page stays open.
   const from = useMemo(
     () =>
       rangeStart(range, new Date(Math.floor(now.getTime() / 60_000) * 60_000)),

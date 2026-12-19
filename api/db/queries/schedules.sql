@@ -20,8 +20,7 @@ RETURNING id, room_id, title, start_at, end_at, source, created_by, created_at, 
 -- name: DeleteSchedule :execrows
 DELETE FROM room_schedules WHERE id = $1;
 
--- No conflict target: this also swallows the exclusion-constraint violation raised by a session
--- that is already there, which is what makes seeding repeatable.
+-- Also swallows the exclusion-constraint violation, which makes seeding repeatable.
 -- name: SeedSchedule :execrows
 INSERT INTO room_schedules (room_id, title, start_at, end_at, source, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, 'AKADEMIK', $5, $6, $6)

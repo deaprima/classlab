@@ -12,10 +12,6 @@ import (
 
 const excerptRunes = 80
 
-// The notify helpers take the transaction's *dbgen.Queries on purpose: a notification must commit or
-// roll back together with the change that caused it (brief section 5, "Tipe notifikasi").
-
-// notifyCreated tells every active approver of the room's type about a new report, except the reporter if they are one.
 func (s *Service) notifyCreated(ctx context.Context, q *dbgen.Queries, r Report, now time.Time) error {
 	return s.notifier.ToApprovers(ctx, q, r.Room.Type, notifications.Message{
 		Type:    notifications.TypeReportCreated,
@@ -25,8 +21,6 @@ func (s *Service) notifyCreated(ctx context.Context, q *dbgen.Queries, r Report,
 	}, r.ReporterID, now)
 }
 
-// notifyStatusChanged tells the reporter about progress. A reporter who changed the status
-// themselves (a TU/Kalab handling their own report) is not told about their own action.
 func (s *Service) notifyStatusChanged(ctx context.Context, q *dbgen.Queries, r Report, actor httpx.Principal, note string, now time.Time) error {
 	if actor.UserID == r.ReporterID {
 		return nil
@@ -41,7 +35,6 @@ func (s *Service) notifyStatusChanged(ctx context.Context, q *dbgen.Queries, r R
 	}, now)
 }
 
-// excerpt shortens a description for a notification, cutting on a character boundary.
 func excerpt(s string) string {
 	runes := []rune(s)
 	if len(runes) <= excerptRunes {

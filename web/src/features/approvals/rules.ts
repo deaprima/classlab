@@ -2,19 +2,11 @@ import { type Booking } from '@/lib/api-types'
 
 const MINUTE = 60_000
 
-/** One line of the queue: a single booking, or the first date of a multi-date request (BR-27). */
 export type QueueItem = {
-  /** The booking the row stands for; approving or rejecting it acts on the whole group. */
   lead: Booking
-  /** Dates of the same request on the page, including `lead`. */
   count: number
 }
 
-/**
- * Folds the dates of one multi-date request into a single line. The API lists one row per date and
- * approving or rejecting any of them decides the whole group, so the queue shows it once. Only rows
- * of the same page are folded; the rest of the group shows up on its own page.
- */
 export function groupQueue(rows: readonly Booking[]): QueueItem[] {
   const items: QueueItem[] = []
   const byGroup = new Map<string, QueueItem>()
@@ -32,7 +24,6 @@ export function groupQueue(rows: readonly Booking[]): QueueItem[] {
   return items
 }
 
-/** "5 j 20 m", "20 m", or null once the deadline has passed (BR-22). */
 export function expiryLabel(expiresAt: string, now: Date): string | null {
   const minutes = Math.floor((Date.parse(expiresAt) - now.getTime()) / MINUTE)
   if (minutes <= 0) return null
@@ -51,7 +42,6 @@ export const MANUAL_REASON_LABELS: Record<
   VIOLATION_HISTORY: 'Riwayat buruk',
 }
 
-/** Free-text filter of the queue: room, requester (name or NIM/code), activity. */
 export function matchesQueue(
   booking: Booking,
   query: string | undefined

@@ -119,7 +119,6 @@ describe('RoomBoard', () => {
       .element(screen.getByRole('columnheader', { name: 'LAB-1' }))
       .toBeVisible()
     await expect.element(screen.getByText('Kuliah Basis Data')).toBeVisible()
-    // One timeline per room, all for the same day: today.
     expect(requests).toHaveLength(3)
     expect(new Set(requests.map((r) => r.from.slice(0, 10)))).toEqual(
       new Set([todayWib()])

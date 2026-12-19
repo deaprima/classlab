@@ -3,14 +3,12 @@ import { cn } from '@/lib/utils'
 import { StatusPill, type PillStatus } from './status-pill'
 
 type RoomTileProps = {
-  /** Room code, e.g. "R-301". */
   code: string
   capacity: number
   status: PillStatus
   className?: string
 }
 
-/** Figma `Room Tile`: code, capacity and current availability. Wrap it in a Link where it navigates. */
 export function RoomTile({ code, capacity, status, className }: RoomTileProps) {
   return (
     <div

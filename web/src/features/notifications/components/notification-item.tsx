@@ -6,10 +6,6 @@ import { cn } from '@/lib/utils'
 import { useMarkRead } from '../api'
 import { notificationTarget } from '../links'
 
-/**
- * One notification. Activating it marks it read and opens what it is about; a notification with
- * nowhere to go is just marked read. Unread ones carry the orange dot and a heavier title.
- */
 export function NotificationItem({
   notification: n,
   compact = false,

@@ -31,7 +31,6 @@ import { ReportStatusBadge } from '@/components/status-badge'
 import { useReport, useReportPhoto, useUpdateReportStatus } from '../api'
 import { NOTE_MAX, nextReportStatus, remainingSteps } from '../report-rules'
 
-/** Report detail with photo and append-only status trail. Opened from the list by `?report=<id>`. */
 export function ReportDetailSheet({
   reportId,
   onClose,
@@ -163,7 +162,6 @@ function EventTrail({ report }: { report: ReportDetail }) {
   )
 }
 
-/** BR-08: TU/Kalab moves the report one step forward, with an optional note for the reporter. */
 function StatusAction({ report }: { report: ReportDetail }) {
   const canUpdate = useHasRole(ACCESS.updateReportStatus)
   const update = useUpdateReportStatus()

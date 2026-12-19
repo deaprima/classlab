@@ -29,15 +29,12 @@ import { canCancel, canEdit, statusNote } from './rules'
 import { useApprover } from './use-approver'
 
 type DetailDialogProps = {
-  /** The booking to show; null keeps the dialog closed. */
   id: string | null
   onOpenChange: (open: boolean) => void
-  /** Without these the dialog only shows the booking (the history). */
   onEdit?: (booking: Booking) => void
   onCancel?: (booking: Booking) => void
 }
 
-/** "Detail Pengajuan": everything about one booking in a popup, with its steps and every date of a group. */
 export function BookingDetailDialog({
   id,
   onOpenChange,
@@ -82,13 +79,11 @@ function DetailBody({
   const b = booking.data
   const approver = useApprover(b?.room.type ?? 'KELAS')
 
-  // The other dates of a multi-date request (BR-27), including this one.
   const group = useBookings(
     { mine: true, group_id: b?.group_id ?? undefined, per_page: 100 },
     !!b?.group_id && b.occurrence_count > 1
   )
 
-  // The dialog that opens next takes over, so this one closes first.
   const change = (fn: ((d: Booking) => void) | undefined, d: Booking) => {
     onClose()
     fn?.(d)

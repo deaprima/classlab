@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Channel is the Postgres LISTEN/NOTIFY channel that db/queries/notifications.sql publishes to.
 const Channel = "classlab_notifications"
 
 const (
@@ -19,32 +18,24 @@ const (
 	reconnectDelay   = 2 * time.Second
 )
 
-// Resync is sent to subscribers after the listener lost its connection and came back: notifications
-// that arrived in the gap were not delivered, so the client should refetch its list.
 var Resync = uuid.Nil
 
-// Hub fans notifications out from Postgres to the open streams of this process.
-//
-// One dedicated connection LISTENs on Channel. Postgres delivers a NOTIFY only when the sending
-// transaction commits, so a stream hears about a notification exactly when it becomes visible and
-// never about one that rolled back. The hub does not use the pool: a LISTEN connection must stay
-// checked out for the life of the process, which would make pool.Close wait forever.
+// Postgres delivers a NOTIFY only on commit, so a stream never hears about a rolled-back
+// notification.
 type Hub struct {
-	ctx        context.Context // bounds the listener; cancelled on server shutdown
+	ctx        context.Context
 	connString string
 	log        *slog.Logger
 
 	startOnce sync.Once
 	readyOnce sync.Once
-	ready     chan struct{} // closed once the first LISTEN is in place
+	ready     chan struct{}
 
 	mu   sync.Mutex
 	subs map[uuid.UUID]map[*Subscription]struct{}
 }
 
 type Subscription struct {
-	// C carries notification ids for one user, or Resync. It is closed when the subscription ends,
-	// including when the subscriber fell too far behind to keep up.
 	C <-chan uuid.UUID
 
 	c    chan uuid.UUID
@@ -52,8 +43,6 @@ type Subscription struct {
 	hub  *Hub
 }
 
-// NewHub does not connect; the listener starts on the first Subscribe, so a server nobody streams
-// from holds no extra connection. ctx should live as long as the server.
 func NewHub(ctx context.Context, connString string, log *slog.Logger) *Hub {
 	return &Hub{
 		ctx: ctx, connString: connString, log: log,
@@ -62,8 +51,6 @@ func NewHub(ctx context.Context, connString string, log *slog.Logger) *Hub {
 	}
 }
 
-// Subscribe registers for a user's notifications and starts the listener on first use. limit caps how
-// many streams one user may hold open (0 means no cap); ok is false when the cap is reached.
 func (h *Hub) Subscribe(user uuid.UUID, limit int) (sub *Subscription, ok bool) {
 	h.startOnce.Do(func() { go h.run() })
 
@@ -82,8 +69,6 @@ func (h *Hub) Subscribe(user uuid.UUID, limit int) (sub *Subscription, ok bool) 
 	return s, true
 }
 
-// Ready is closed once the hub is listening. A subscriber that must not miss anything waits on it
-// before announcing itself to the client.
 func (h *Hub) Ready() <-chan struct{} { return h.ready }
 
 func (s *Subscription) Close() {
@@ -120,8 +105,6 @@ func (h *Hub) run() {
 	}
 }
 
-// listen holds one connection until it fails or the hub's context ends. listened records whether a
-// LISTEN has ever succeeded, which tells a first start from a recovery.
 func (h *Hub) listen(listened *bool) error {
 	conn, err := pgx.Connect(h.ctx, h.connString)
 	if err != nil {
@@ -158,7 +141,6 @@ func (h *Hub) listen(listened *bool) error {
 	}
 }
 
-// parsePayload reads "<user_id>:<notification_id>".
 func parsePayload(p string) (user, id uuid.UUID, ok bool) {
 	u, n, found := strings.Cut(p, ":")
 	if !found {
@@ -188,8 +170,7 @@ func (h *Hub) broadcast(id uuid.UUID) {
 }
 
 // sendLocked never blocks: a subscriber whose buffer is full is dropped, and its client reconnects
-// and refetches. Slowness in one stream must not hold up notifications for everyone else. Sending
-// and closing both happen under h.mu, so a send can never hit a closed channel.
+// and refetches.
 func (h *Hub) sendLocked(s *Subscription, id uuid.UUID) {
 	select {
 	case s.c <- id:
@@ -198,5 +179,4 @@ func (h *Hub) sendLocked(s *Subscription, id uuid.UUID) {
 	}
 }
 
-// Done is closed when the hub's context ends, i.e. the server is shutting down.
 func (h *Hub) Done() <-chan struct{} { return h.ctx.Done() }

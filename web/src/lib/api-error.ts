@@ -16,7 +16,6 @@ type ApiError = {
   requestId?: string
 }
 
-/** The server's `{ error: {...} }` body, or null when the failure did not come from the API. */
 export function getApiError(error: unknown): ApiError | null {
   if (!(error instanceof AxiosError) || !error.response) return null
   const data: unknown = error.response.data
@@ -51,7 +50,6 @@ export function isApiErrorCode(error: unknown, code: string): boolean {
   return getApiError(error)?.code === code
 }
 
-/** A message worth showing to the user; the server's own message wins. */
 export function getErrorMessage(error: unknown): string {
   const apiError = getApiError(error)
   if (apiError) return apiError.message
@@ -67,10 +65,6 @@ export function getErrorMessage(error: unknown): string {
   return 'Permintaan tidak dapat diproses. Coba lagi.'
 }
 
-/**
- * Puts `422` field errors on the matching form fields. `fields` maps the API field name to the form
- * field. Returns the details that matched no field, so the caller can show them elsewhere.
- */
 export function applyFieldErrors<T extends FieldValues>(
   error: unknown,
   setError: UseFormSetError<T>,
@@ -93,11 +87,6 @@ export function applyFieldErrors<T extends FieldValues>(
   return unmatched
 }
 
-/**
- * Splits a failed form submission: 422 field details go onto their fields, and whatever is left
- * (a message without a field, a 409 conflict with its clashing items, a network error) is returned
- * for an alert above the form. Null when every problem landed on a field.
- */
 export function formProblemFrom<T extends FieldValues>(
   error: unknown,
   setError: UseFormSetError<T>,

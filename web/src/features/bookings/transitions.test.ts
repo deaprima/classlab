@@ -19,7 +19,7 @@ function actionsFor(
   )
 }
 
-describe('availableActions (brief 4.1)', () => {
+describe('availableActions (business rules 4.1)', () => {
   it('lets TU/Kalab approve or reject a pending request', () => {
     expect(actionsFor('MENUNGGU', 'TU')).toEqual({
       approve: true,

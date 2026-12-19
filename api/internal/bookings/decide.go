@@ -16,19 +16,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Cancel scopes (BR-27): one date or the whole multi-date request.
 const (
 	ScopeOccurrence = "OCCURRENCE"
 	ScopeGroup      = "GROUP"
 )
 
-// target is what a decision works on, read and locked together: the room, and either the one booking or every
-// row of its group. Every writer takes the locks in the same order (room, then group rows), so two decisions
-// on one group cannot interleave and the re-read cannot go stale between the check and the update.
+// Locks are always taken room first, then rows, so two decisions on one group cannot interleave.
 type target struct {
 	room      dbgen.LockRoomRow
 	addressed dbgen.Booking
-	rows      []dbgen.Booking // the group, or just the addressed booking
+	rows      []dbgen.Booking
 }
 
 func (s *Service) lockTarget(ctx context.Context, q *dbgen.Queries, id uuid.UUID, peek dbgen.GetBookingRow) (target, error) {
@@ -62,9 +59,6 @@ func (s *Service) lockTarget(ctx context.Context, q *dbgen.Queries, id uuid.UUID
 	return t, nil
 }
 
-// peek reads the booking without locks. It finds the room to lock, and lets a requester who does not own
-// the booking get a 404 without ever contending for the lock. A manager's authority is checked under the
-// lock, against the room's current type.
 func (s *Service) peek(ctx context.Context, actor httpx.Principal, id uuid.UUID) (dbgen.GetBookingRow, error) {
 	row, err := s.q.GetBooking(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -79,10 +73,6 @@ func (s *Service) peek(ctx context.Context, actor httpx.Principal, id uuid.UUID)
 	return row, nil
 }
 
-// Approve moves a waiting request to DISETUJUI, and every other waiting date of its group with it: there is
-// no partial approval (BR-27). Each date is checked again against what occupies the room (brief 4.4), and a
-// request past its expiry is refused even if the job has not marked it yet (BR-22). Only an approver of the
-// room's type may do it (BR-10).
 func (s *Service) Approve(ctx context.Context, actor httpx.Principal, id uuid.UUID) (Booking, error) {
 	if !isManager(actor) {
 		return Booking{}, httpx.ErrForbidden
@@ -90,7 +80,6 @@ func (s *Service) Approve(ctx context.Context, actor httpx.Principal, id uuid.UU
 	return s.decideWaiting(ctx, actor, id, dbgen.BookingStatusDISETUJUI, "")
 }
 
-// Reject moves a waiting request, and its whole group, to DITOLAK; the reason is mandatory (BR-04).
 func (s *Service) Reject(ctx context.Context, actor httpx.Principal, id uuid.UUID, reason string) (Booking, error) {
 	if !isManager(actor) {
 		return Booking{}, httpx.ErrForbidden
@@ -175,7 +164,6 @@ func (s *Service) decideWaiting(ctx context.Context, actor httpx.Principal, id u
 	return result, nil
 }
 
-// writeDecision changes one row's status and records the event beside it.
 func (s *Service) writeDecision(ctx context.Context, q *dbgen.Queries, actor httpx.Principal, r dbgen.Booking, to dbgen.BookingStatus, reason string, now time.Time) error {
 	text := pgtype.Text{String: reason, Valid: reason != ""}
 	if _, err := q.DecideBooking(ctx, dbgen.DecideBookingParams{
@@ -194,7 +182,6 @@ func (s *Service) writeDecision(ctx context.Context, q *dbgen.Queries, actor htt
 	return nil
 }
 
-// occurrenceOf is the date number of a row for error details, 0 for a booking that is not in a group.
 func occurrenceOf(r dbgen.Booking) int {
 	if r.OccurrenceNo.Valid {
 		return int(r.OccurrenceNo.Int32)
@@ -202,11 +189,6 @@ func occurrenceOf(r dbgen.Booking) int {
 	return 0
 }
 
-// Cancel cancels one date or, with scope GROUP, every date of a multi-date request that can still be
-// cancelled (BR-27). The owner may cancel a waiting or approved date that has not started; cancelling an
-// approved date less than LATE_CANCEL before it starts earns a violation point (BR-14). An approver of the
-// room's type may cancel an approved date, with a reason (BR-04). Any other combination is an invalid
-// transition (brief 4.1).
 func (s *Service) Cancel(ctx context.Context, actor httpx.Principal, id uuid.UUID, reason, scope string) (Booking, error) {
 	var err error
 	switch {
@@ -267,7 +249,6 @@ func (s *Service) Cancel(ctx context.Context, actor httpx.Principal, id uuid.UUI
 			if err := s.writeDecision(ctx, q, actor, r, dbgen.BookingStatusDIBATALKAN, reason, now); err != nil {
 				return err
 			}
-			// Cancelling an approved booking close to its start wastes the slot; the owner pays a point.
 			if !asManager && r.Status == dbgen.BookingStatusDISETUJUI && r.StartAt.Sub(now) < s.settings.LateCancel {
 				if err := violations.Record(ctx, q, s.notifier, s.settings.Violations, r.RequesterID, r.ID,
 					dbgen.ViolationKindBATALTERLAMBAT, s.settings.PointsLateCancel, now); err != nil {
@@ -292,7 +273,6 @@ func (s *Service) Cancel(ctx context.Context, actor httpx.Principal, id uuid.UUI
 	return result, nil
 }
 
-// cancellable says whether a date may be cancelled by this kind of actor right now.
 func cancellable(asManager bool, r dbgen.Booking, now time.Time) bool {
 	if asManager {
 		return r.Status == dbgen.BookingStatusDISETUJUI

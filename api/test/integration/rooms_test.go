@@ -37,7 +37,6 @@ func TestCreateRoom(t *testing.T) {
 		t.Errorf("unexpected room: %v", room)
 	}
 
-	// Omitted facilities come back as an empty array, not null.
 	body = e.newRoomBody("KLS-302")
 	delete(body, "facilities")
 	res = e.do("POST", "/api/v1/rooms", body, admin)
@@ -95,7 +94,7 @@ func TestCreateRoomValidation(t *testing.T) {
 }
 
 func TestListRooms(t *testing.T) {
-	e := newEnv(t) // seed: 10 rooms: 3 KELAS (40, 40, 60), 3 LAB (30, 40, 35), AUDITORIUM (300), 2 RUANG_UJIAN (40, 60), RUANG_SIDANG (15)
+	e := newEnv(t)
 	tok := bearer(e.login(mahasiswaA).accessToken)
 	get := func(query string) ([]any, map[string]any, int) {
 		res := e.do("GET", "/api/v1/rooms"+query, nil, tok)
@@ -206,7 +205,6 @@ func TestUpdateRoom(t *testing.T) {
 		t.Errorf("facilities = %v", r["facilities"])
 	}
 
-	// Fields not sent stay as they were; an explicit empty list clears facilities.
 	res = e.do("PATCH", path, map[string]any{"is_active": false}, admin)
 	mustStatus(t, res, http.StatusOK)
 	if res.json()["capacity"] != float64(55) || res.json()["is_active"] != false {
@@ -254,7 +252,6 @@ func TestDeleteRoomIsSoftAndFreesTheCode(t *testing.T) {
 
 	mustStatus(t, e.do("DELETE", "/api/v1/rooms/"+id, nil, admin), http.StatusNoContent)
 
-	// Gone from every read path...
 	if r := e.do("GET", "/api/v1/rooms/"+id, nil, admin); r.Code != http.StatusNotFound {
 		t.Errorf("get after delete: %d; want 404", r.Code)
 	}
@@ -268,12 +265,10 @@ func TestDeleteRoomIsSoftAndFreesTheCode(t *testing.T) {
 		t.Errorf("patch after delete: %d; want 404", r.Code)
 	}
 
-	// ...but the row stays as history, flagged and inactive.
 	if n := e.countRows("SELECT count(*) FROM rooms WHERE id = $1 AND deleted_at IS NOT NULL AND NOT is_active", id); n != 1 {
 		t.Errorf("row was not soft-deleted (matching rows: %d)", n)
 	}
 
-	// The code is free again.
 	mustStatus(t, e.do("POST", "/api/v1/rooms", e.newRoomBody("TMP-1"), admin), http.StatusCreated)
 }
 
@@ -281,7 +276,6 @@ func TestDeleteRoomRefusedWithLiveBookings(t *testing.T) {
 	e := newEnv(t)
 	admin := bearer(e.adminToken())
 
-	// BR-07: pending and approved bookings that have not ended block deletion.
 	for _, status := range []string{"MENUNGGU", "DISETUJUI"} {
 		room := e.insertRoom("LIVE-"+status, "KELAS", 20)
 		e.insertBooking(room, mahasiswaA, status, "Kerja kelompok", at(tue, "08:00"), at(tue, "10:00"))
@@ -295,7 +289,6 @@ func TestDeleteRoomRefusedWithLiveBookings(t *testing.T) {
 		}
 	}
 
-	// Finished, rejected and cancelled bookings do not block it.
 	room := e.insertRoom("DONE-1", "KELAS", 20)
 	e.insertBooking(room, mahasiswaA, "DISETUJUI", "Sudah lewat", at("2026-10-01", "08:00"), at("2026-10-01", "10:00"))
 	e.insertBooking(room, mahasiswaA, "DITOLAK", "Ditolak", at(tue, "08:00"), at(tue, "10:00"))
@@ -314,9 +307,6 @@ func TestDeleteRoomKeepsItsSchedulesAsHistory(t *testing.T) {
 	}
 }
 
-// Authority over rooms follows the room's type (BR-10): the approver roles of the type and ADMIN may
-// create, change and delete; every other role is refused, including when the change moves a room to a
-// type the actor does not manage.
 func TestRoomWritesFollowRoomTypeAuthority(t *testing.T) {
 	e := newEnv(t)
 	tokens := map[string]string{
@@ -324,7 +314,6 @@ func TestRoomWritesFollowRoomTypeAuthority(t *testing.T) {
 		"OB": e.obToken(), "MAHASISWA": e.login(mahasiswaA).accessToken, "ORGANISASI": e.orgToken(),
 	}
 	types := []string{"KELAS", "LAB", "AUDITORIUM", "RUANG_UJIAN", "RUANG_SIDANG"}
-	// who may manage which type: approver_roles of the type plus ADMIN everywhere.
 	allowed := map[string][]string{
 		"KELAS": {"TU", "ADMIN"}, "LAB": {"KALAB", "ADMIN"},
 		"AUDITORIUM": {"TU", "ADMIN"}, "RUANG_UJIAN": {"TU", "ADMIN"}, "RUANG_SIDANG": {"TU", "ADMIN"},
@@ -358,19 +347,18 @@ func TestRoomWritesFollowRoomTypeAuthority(t *testing.T) {
 	}
 }
 
-// Changing a room's type needs authority over the type it has now and over the one it moves to.
 func TestUpdateRoomTypeNeedsAuthorityOverBothTypes(t *testing.T) {
 	e := newEnv(t)
 	tu, kalab, admin := bearer(e.tuToken()), bearer(e.kalabToken()), bearer(e.adminToken())
 	room := e.insertRoom("MOVE-1", "KELAS", 20)
 	path := "/api/v1/rooms/" + room
 
-	mustStatus(t, e.do("PATCH", path, map[string]any{"type": "LAB"}, tu), http.StatusForbidden)    // cannot manage LAB
-	mustStatus(t, e.do("PATCH", path, map[string]any{"type": "LAB"}, kalab), http.StatusForbidden) // cannot manage KELAS
+	mustStatus(t, e.do("PATCH", path, map[string]any{"type": "LAB"}, tu), http.StatusForbidden)
+	mustStatus(t, e.do("PATCH", path, map[string]any{"type": "LAB"}, kalab), http.StatusForbidden)
 	if got := e.roomTypeOf(room); got != "KELAS" {
 		t.Fatalf("a refused change moved the room to %s", got)
 	}
 	mustStatus(t, e.do("PATCH", path, map[string]any{"type": "AUDITORIUM"}, tu), http.StatusOK)
 	mustStatus(t, e.do("PATCH", path, map[string]any{"type": "LAB"}, admin), http.StatusOK)
-	mustStatus(t, e.do("PATCH", path, map[string]any{"name": "Lab Baru"}, kalab), http.StatusOK) // now the KALAB's type
+	mustStatus(t, e.do("PATCH", path, map[string]any{"name": "Lab Baru"}, kalab), http.StatusOK)
 }

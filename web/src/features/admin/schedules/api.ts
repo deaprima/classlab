@@ -12,14 +12,14 @@ import {
 } from '@/lib/api-types'
 import { queryKeys } from '@/lib/query-keys'
 
-// Schedules feed room timelines (under the rooms key) and availability.
 function invalidateSchedules(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: queryKeys.rooms.all })
   queryClient.invalidateQueries({ queryKey: queryKeys.availability.all })
 }
 
-// onError is only passed through when given: an explicit undefined would replace the default toast
-// handler, since TanStack Query merges mutation options with a spread.
+// onError is only passed through when given: an explicit undefined would
+// replace the default toast handler, since TanStack Query merges mutation
+// options with a spread.
 type MutationOptions = {
   onSuccess?: () => void
   onError?: (e: unknown) => void

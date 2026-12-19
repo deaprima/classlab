@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { prefersReducedMotion, useInView } from './use-in-view'
 
-/** Fades and lifts its content in when it scrolls into view; `delay` (ms) staggers siblings. */
 export function Reveal({
   children,
   delay = 0,
@@ -30,7 +29,6 @@ export function Reveal({
   )
 }
 
-/** A number that counts up from 0 when it scrolls into view; with reduced motion it is just the number. */
 export function CountUp({
   to,
   duration = 1200,
@@ -50,7 +48,6 @@ export function CountUp({
     const start = performance.now()
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration)
-      // Ease out: fast at first, settling on the number.
       setValue(Math.round(to * (1 - Math.pow(1 - t, 3))))
       if (t < 1) frame = requestAnimationFrame(tick)
     }

@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// recordViolation records a violation of the student on a booking made for it.
 func (e *env) recordViolation(student, kind string, points int, at time.Time) string {
 	e.t.Helper()
 	booking := e.insertBooking(e.freshRoom(), student, "TIDAK_HADIR", "Fixture", "2026-10-13T08:00:00+07:00", "2026-10-13T10:00:00+07:00")
@@ -24,7 +23,7 @@ func TestListViolations(t *testing.T) {
 	now := e.clock.Now()
 	recent := e.recordViolation(mahasiswaA, "TIDAK_HADIR", 2, now.Add(-24*time.Hour))
 	old := e.recordViolation(mahasiswaA, "TANPA_CHECKOUT", 1, now.Add(-45*24*time.Hour)) // outside the 30-day window
-	e.recordViolation(mahasiswaB, "TIDAK_HADIR", 2, now)                                 // someone else's
+	e.recordViolation(mahasiswaB, "TIDAK_HADIR", 2, now)
 
 	annulled := e.recordViolation(mahasiswaA, "BATAL_TERLAMBAT", 1, now.Add(-48*time.Hour))
 	mustStatus(t, e.do("POST", "/api/v1/violations/"+annulled+"/annul", map[string]string{"reason": "Dibatalkan pengelola"}, bearer(e.adminToken())), http.StatusOK)
@@ -59,13 +58,11 @@ func TestListViolations(t *testing.T) {
 			t.Errorf("%s: newest first expected, got %v", name, items[0])
 		}
 	}
-	// Paging.
 	res := e.do("GET", path+"?per_page=2&page=2", nil, bearer(e.adminToken()))
 	if got := dataOf(res); len(got) != 1 || res.json()["meta"].(map[string]any)["total"] != float64(3) {
 		t.Errorf("page 2 = %d items (meta %v); want 1 of 3", len(got), res.json()["meta"])
 	}
 
-	// A requester reads only their own record, and sees 404 for anyone else's.
 	own := e.do("GET", path, nil, bearer(e.login(mahasiswaA).accessToken))
 	mustStatus(t, own, http.StatusOK)
 	if own.json()["active_points"] != float64(2) || len(dataOf(own)) != 3 {
@@ -76,7 +73,6 @@ func TestListViolations(t *testing.T) {
 			t.Errorf("%s: %d; want 404", name, res.Code)
 		}
 	}
-	// OB has no record to read, and an account that is not a requester has none.
 	if res := e.do("GET", path, nil, bearer(e.obToken())); res.Code != http.StatusForbidden {
 		t.Errorf("OB: %d; want 403", res.Code)
 	}
@@ -112,7 +108,6 @@ func TestListViolationsShowsTheBlock(t *testing.T) {
 	}
 }
 
-// Annulling takes the points away and is audited; it needs a reason and works once (BR-14, BR-25).
 func TestAnnulViolation(t *testing.T) {
 	e := newEnv(t)
 	v := e.recordViolation(mahasiswaA, "TIDAK_HADIR", 2, e.clock.Now())
@@ -153,7 +148,6 @@ func TestAnnulViolation(t *testing.T) {
 		t.Errorf("%d audit lines; want 1", n)
 	}
 
-	// The points no longer count towards the student's standing.
 	me := e.do("GET", "/api/v1/auth/me", nil, bearer(e.login(mahasiswaA).accessToken))
 	if me.json()["active_points"] != float64(0) {
 		t.Errorf("active_points after the annulment = %v; want 0", me.json()["active_points"])

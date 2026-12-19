@@ -4,20 +4,16 @@ import { cn } from '@/lib/utils'
 
 type DropzoneProps = {
   onFiles: (files: File[]) => void
-  /** Same syntax as <input accept>, e.g. "application/pdf,image/jpeg". */
   accept?: string
   multiple?: boolean
   disabled?: boolean
   title?: string
   hint?: string
-  /** One slim row (text left, buttons right) for forms where the file is a side detail. */
   compact?: boolean
-  /** Extra control next to the "Pilih berkas" button, e.g. "Pilih surat lama". */
   extra?: React.ReactNode
   className?: string
 }
 
-/** Figma `Dropzone` (Default / Active while dragging). Picks files only; validation is the caller's. */
 export function Dropzone({
   onFiles,
   accept,

@@ -59,8 +59,6 @@ type BlockUserUntilParams struct {
 	ID    uuid.UUID          `json:"id"`
 }
 
-// Blocks the user until the given time unless an equal or later block already stands; the row count says
-// whether this call is the one that started a block (so the notification is sent once).
 func (q *Queries) BlockUserUntil(ctx context.Context, arg BlockUserUntilParams) (int64, error) {
 	result, err := q.db.Exec(ctx, blockUserUntil, arg.Until, arg.Now, arg.ID)
 	if err != nil {
@@ -94,8 +92,7 @@ type InsertViolationParams struct {
 	CreatedAt time.Time     `json:"created_at"`
 }
 
-// One violation per (booking, kind): recording the same thing twice is a no-op, which is what keeps a job
-// that runs again from doubling the points (BR-13, BR-14).
+// Repeating the insert is a no-op, so a job that runs again never doubles the points.
 func (q *Queries) InsertViolation(ctx context.Context, arg InsertViolationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertViolation,
 		arg.UserID,
@@ -205,7 +202,6 @@ type SumActiveViolationPointsParams struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Points that still count: not annulled and inside the look-back window (BR-14, BR-17).
 func (q *Queries) SumActiveViolationPoints(ctx context.Context, arg SumActiveViolationPointsParams) (int32, error) {
 	row := q.db.QueryRow(ctx, sumActiveViolationPoints, arg.UserID, arg.CreatedAt)
 	var column_1 int32

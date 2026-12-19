@@ -1,5 +1,6 @@
-// Takes screenshots of the landing page (light, dark, mobile) and checks it never scrolls sideways.
-// The API is mocked (no session), so no backend is needed. Run: node e2e/landing-shots.mjs <dir>
+// Takes screenshots of the landing page (light, dark, mobile) and checks it
+// never scrolls sideways. The API is mocked (no session), so no backend is
+// needed.
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
@@ -29,7 +30,6 @@ for (const run of RUNS) {
     colorScheme: run.scheme,
   })
   const page = await context.newPage()
-  // No session: the refresh cookie is refused, so "/" shows the landing page.
   await page.route('**/api/v1/auth/refresh', (r) =>
     r.fulfill({
       status: 401,
@@ -41,7 +41,6 @@ for (const run of RUNS) {
   )
   await page.goto(BASE + '/', { waitUntil: 'networkidle' })
   await page.waitForSelector('h1')
-  // Scroll through the page so every reveal fires, then back to the top.
   const height = await page.evaluate(() => document.documentElement.scrollHeight)
   for (let y = 0; y < height; y += 500) {
     await page.evaluate(

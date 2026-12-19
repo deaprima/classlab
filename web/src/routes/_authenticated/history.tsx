@@ -7,7 +7,6 @@ import { History } from '@/features/my-bookings/history-page'
 const searchSchema = z.object({
   page: positiveIntParam,
   status: z.enum(['SELESAI', 'DITOLAK']).optional().catch(undefined),
-  /** YYYY-MM; absent means all time. */
   month: z
     .string()
     .regex(/^\d{4}-\d{2}$/)
@@ -17,7 +16,6 @@ const searchSchema = z.object({
     .enum(['KELAS', 'LAB', 'AUDITORIUM', 'RUANG_UJIAN', 'RUANG_SIDANG'])
     .optional()
     .catch(undefined),
-  /** Booking shown in the detail panel. */
   booking: uuidParam,
 })
 

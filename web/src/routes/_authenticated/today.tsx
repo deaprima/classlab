@@ -5,7 +5,6 @@ import { dateParam } from '@/lib/search-params'
 import { RoomBoard } from '@/features/room-board'
 
 const searchSchema = z.object({
-  /** The day shown; today when missing. */
   date: dateParam,
   group: z.enum(['KELAS', 'LAB', 'LAINNYA']).optional().catch(undefined),
 })

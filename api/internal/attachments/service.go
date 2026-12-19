@@ -27,17 +27,14 @@ import (
 const (
 	maxOriginalNameRunes = 120
 
-	// dirAttachments is where every new file goes, relative to the upload directory.
 	dirAttachments = "attachments/"
 )
 
-// Limits are the size caps from configuration (MAX_LETTER_MB, MAX_UPLOAD_MB).
 type Limits struct {
 	MaxLetterBytes int64
 	MaxPhotoBytes  int64
 }
 
-// Attachment is the API representation of a stored file.
 type Attachment struct {
 	ID           uuid.UUID `json:"id"`
 	Kind         string    `json:"kind"`
@@ -47,21 +44,15 @@ type Attachment struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
-// Prepared is a checked file ready to be stored. Checking and re-encoding cost CPU, so they happen before
-// a transaction opens; Insert and Write then take almost no time inside it.
 type Prepared struct {
 	kind        dbgen.AttachmentKind
 	contentType string
 	data        []byte
-	rel         string // path relative to the upload directory, with a name we generated
+	rel         string
 }
 
-// Size is the number of bytes that will be stored.
 func (p Prepared) Size() int { return len(p.data) }
 
-// Stored is a row that has been inserted whose file is not yet on disk. Write puts it there, as the last
-// step of the transaction, so a failed write rolls the row back; Remove undoes a write when something later
-// fails (including the commit).
 type Stored struct {
 	ID    uuid.UUID
 	rel   string
@@ -92,14 +83,11 @@ func NewService(pool *db.Pool, store *Storage, clk clock.Clock, limits Limits, t
 	return &Service{pool: pool, q: dbgen.New(pool), store: store, clock: clk, limits: limits, types: types, log: log}
 }
 
-// Limits returns the size caps so the HTTP layer can bound the request body.
 func (s *Service) Limits() Limits { return s.limits }
 
 var errGone = httpx.NewCustomError(http.StatusGone, "GONE",
 	"File ini sudah dihapus karena melewati masa penyimpanan.", nil, httpx.ErrNotFound)
 
-// PrepareLetter checks a letter (BR-19): a PDF is kept exactly as sent and never parsed; an image is
-// re-encoded as JPEG. field names the form field in error details.
 func (s *Service) PrepareLetter(data []byte, field string) (Prepared, error) {
 	if int64(len(data)) > s.limits.MaxLetterBytes {
 		return Prepared{}, tooLarge(field, s.limits.MaxLetterBytes)
@@ -110,7 +98,6 @@ func (s *Service) PrepareLetter(data []byte, field string) (Prepared, error) {
 	return s.prepareImage(dbgen.AttachmentKindLETTER, data, field, "Surat harus berformat PDF, JPG, PNG, atau WebP.")
 }
 
-// PreparePhoto checks a photo (BR-16): JPEG, PNG or WebP, decoded and written again as JPEG.
 func (s *Service) PreparePhoto(data []byte, field string) (Prepared, error) {
 	if int64(len(data)) > s.limits.MaxPhotoBytes {
 		return Prepared{}, tooLarge(field, s.limits.MaxPhotoBytes)
@@ -118,16 +105,11 @@ func (s *Service) PreparePhoto(data []byte, field string) (Prepared, error) {
 	return s.prepareImage(dbgen.AttachmentKindPHOTO, data, field, "Foto harus berformat JPG, PNG, atau WebP.")
 }
 
-// maxConcurrentDecodes bounds how many uploaded pictures this process decodes at once. A picture at the
-// pixel limit (maxDecodePixels) needs 60 to 160 MB while it is decoded, and the per-user upload limit does
-// nothing against many people sending photos together, as at the end of a class when every group checks
-// out. Two at a time keeps that peak to a few hundred MB; the rest wait their turn.
 const maxConcurrentDecodes = 2
 
 var (
 	decodeSlots = make(chan struct{}, maxConcurrentDecodes)
-	// decodeWait is how long an upload waits for a slot before it is turned away; a var so tests can shorten it.
-	decodeWait = 15 * time.Second
+	decodeWait  = 15 * time.Second
 
 	errDecodeBusy = httpx.NewCustomError(http.StatusServiceUnavailable, "SERVICE_BUSY",
 		"Server sedang memproses banyak foto. Silakan coba lagi beberapa saat lagi.", nil, httpx.ErrInternal)
@@ -163,8 +145,6 @@ func tooLarge(field string, max int64) error {
 
 func newPath(ext string) string { return dirAttachments + uuid.NewString() + "." + ext }
 
-// Insert records the file in the caller's transaction and returns the handle that writes it. The server
-// time is used for created_at: a client-supplied time or the file's own metadata is never trusted.
 func (s *Service) Insert(ctx context.Context, q *dbgen.Queries, p Prepared, uploader uuid.UUID, originalName string, now time.Time) (Stored, error) {
 	name := sanitizeName(originalName)
 	row, err := q.InsertAttachment(ctx, dbgen.InsertAttachmentParams{
@@ -177,7 +157,6 @@ func (s *Service) Insert(ctx context.Context, q *dbgen.Queries, p Prepared, uplo
 	return Stored{ID: row.ID, rel: p.rel, data: p.data, store: s.store, log: s.log}, nil
 }
 
-// UploadLetter stores a letter for a requester (POST /attachments, BR-19).
 func (s *Service) UploadLetter(ctx context.Context, actor httpx.Principal, originalName string, data []byte) (Attachment, error) {
 	if !isRequester(actor) {
 		return Attachment{}, httpx.ErrForbidden
@@ -213,7 +192,6 @@ func (s *Service) UploadLetter(ctx context.Context, actor httpx.Principal, origi
 	return out, nil
 }
 
-// ListLetters returns the requester's own letters, newest first, so one can be used again.
 func (s *Service) ListLetters(ctx context.Context, actor httpx.Principal, page, perPage int) ([]Attachment, int64, error) {
 	if !isRequester(actor) {
 		return nil, 0, httpx.ErrForbidden
@@ -239,20 +217,16 @@ func (s *Service) ListLetters(ctx context.Context, actor httpx.Principal, page, 
 	return out, total, nil
 }
 
-// File is an opened attachment and what is needed to serve it. The caller closes File.
 type File struct {
 	File        *os.File
 	ContentType string
-	Name        string // suggested download name
-	Download    bool   // true for PDFs: served as a download, never rendered in the browser
+	Name        string
+	Download    bool // true for PDFs: served as a download, never rendered in the browser
 	ModTime     time.Time
 }
 
-// Open returns an attachment for a caller who may see it. Someone who may not gets 404, as for any
-// private record, so a file's existence is not revealed; a file removed by retention answers 410.
-//
-// Who may see what (brief BR-16, BR-19, section 6.2): the uploader and ADMIN always; OB every photo; TU and
-// KALAB a photo or letter that is attached to a booking or report of a room type they approve.
+// Open answers 404 to anyone who may not see the file, so its existence is not revealed, and 410
+// once it was purged.
 func (s *Service) Open(ctx context.Context, actor httpx.Principal, id uuid.UUID) (File, error) {
 	row, err := s.q.GetAttachmentAccess(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -275,8 +249,6 @@ func (s *Service) Open(ctx context.Context, actor httpx.Principal, id uuid.UUID)
 
 	f, err := s.store.Open(row.StoragePath)
 	if err != nil {
-		// A missing or malformed file is an operational problem, but the client only needs to know there is
-		// nothing to show; the details go to the log.
 		s.log.ErrorContext(ctx, "opening attachment", slog.String("attachment_id", id.String()), slog.String("error", err.Error()))
 		return File{}, httpx.ErrNotFound
 	}
@@ -297,6 +269,14 @@ func (s *Service) mayOpen(ctx context.Context, actor httpx.Principal, row dbgen.
 		return true, nil
 	case actor.Role == httpx.RoleOB:
 		return row.Kind == dbgen.AttachmentKindPHOTO, nil
+	case isRequester(actor) && row.Kind == dbgen.AttachmentKindPHOTO:
+		shown, err := s.q.IsPreviousCheckoutPhoto(ctx, dbgen.IsPreviousCheckoutPhotoParams{
+			RequesterID: actor.UserID, AttachmentID: row.ID,
+		})
+		if err != nil {
+			return false, fmt.Errorf("checking the previous check-out photo: %w", err)
+		}
+		return shown, nil
 	case actor.HasRole(httpx.RoleTU, httpx.RoleKalab):
 		types, err := s.types.ApprovableTypes(ctx, actor.Role)
 		if err != nil {
@@ -322,8 +302,7 @@ func isRequester(actor httpx.Principal) bool {
 	return actor.HasRole(httpx.RoleMahasiswa, httpx.RoleOrganisasi)
 }
 
-// downloadName is generic on purpose: the name the uploader gave is shown in lists, but a header built
-// from it would be one more place for a hostile name to do harm.
+// downloadName is generic on purpose: the uploader's file name never reaches a response header.
 func downloadName(kind dbgen.AttachmentKind, id uuid.UUID, contentType string) string {
 	ext := ".jpg"
 	if contentType == "application/pdf" {
@@ -336,8 +315,6 @@ func downloadName(kind dbgen.AttachmentKind, id uuid.UUID, contentType string) s
 	return prefix + id.String()[:8] + ext
 }
 
-// sanitizeName keeps the base name only, drops control characters and limits the length. It is stored for
-// display and never used to build a path.
 func sanitizeName(name string) string {
 	if i := strings.LastIndexAny(name, `/\`); i >= 0 {
 		name = name[i+1:]

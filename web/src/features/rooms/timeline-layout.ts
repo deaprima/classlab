@@ -2,7 +2,6 @@ import { type TimelineItem } from '@/lib/api-types'
 import { minutesOfDay, toWibDate, toWibTime } from '@/lib/datetime'
 
 export type GridSpec = {
-  /** YYYY-MM-DD, one column each. */
   days: string[]
   openTime: string
   closeTime: string
@@ -11,9 +10,7 @@ export type GridSpec = {
 
 export type PlacedItem = {
   item: TimelineItem
-  /** 0-based column. */
   day: number
-  /** 0-based slot rows, end exclusive. */
   rowStart: number
   rowEnd: number
 }
@@ -25,11 +22,6 @@ export function rowCount(spec: GridSpec): number {
   )
 }
 
-/**
- * Where each item sits on the day x slot grid. Items are clipped to operating hours and dropped when
- * nothing of them is visible. Schedules and approved bookings never overlap (exclusion constraints),
- * so one column needs no lane splitting.
- */
 export function placeItems(
   items: TimelineItem[],
   spec: GridSpec

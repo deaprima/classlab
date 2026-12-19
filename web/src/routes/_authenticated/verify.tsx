@@ -9,7 +9,6 @@ import { RANGES } from '@/features/verify/rules'
 const searchSchema = z.object({
   page: positiveIntParam,
   type: z.enum(ROOM_TYPES).optional().catch(undefined),
-  /** One room only. */
   room: uuidParam,
   range: z.enum(RANGES).optional().catch(undefined),
 })

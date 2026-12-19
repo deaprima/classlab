@@ -33,6 +33,8 @@ describe('getDisplayNameInitials', () => {
     ['Agus Prasetyo (OB)', 'AP'],
     ['Siti Rahma (TU/Kalab)', 'SR'],
     ['Budi', 'BU'],
+    ['Dr. Budi Santoso (Admin)', 'BS'],
+    ['Siti Rahma, S.Kom.', 'SR'],
     ['(OB)', '(O'],
     ['   ', '?'],
   ])('%s -> %s', (name, expected) => {

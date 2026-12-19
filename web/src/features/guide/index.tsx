@@ -64,7 +64,6 @@ function Section({
   )
 }
 
-/** Panduan: how to use ClassLab step by step, and what the violation points and limits mean. */
 export function Guide() {
   return (
     <Page

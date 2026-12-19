@@ -5,12 +5,10 @@ type EmptyStateProps = {
   icon?: LucideIcon
   title: string
   description?: React.ReactNode
-  /** Usually a single Button. */
   action?: React.ReactNode
   className?: string
 }
 
-/** Figma `Empty State`: centered, at most 360 px wide. */
 export function EmptyState({
   icon: Icon,
   title,

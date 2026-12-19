@@ -12,8 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// recorder is a Medium that remembers what it was asked to deliver. It never touches the queries, so the
-// tests here need no database.
 type recorder struct {
 	name  string
 	log   *[]string
@@ -50,8 +48,6 @@ func TestNotifierHandsEveryMessageToEveryMediumInOrder(t *testing.T) {
 	}
 }
 
-// A medium that fails must fail the call, because the caller's transaction then rolls back; later media
-// are not asked, so nothing is half-delivered.
 func TestNotifierStopsAtTheFirstFailingMedium(t *testing.T) {
 	boom := errors.New("boom")
 	var log []string
@@ -90,7 +86,6 @@ func TestTypesAreUniqueAndComplete(t *testing.T) {
 		}
 		seen[typ] = true
 	}
-	// The list is the brief's table (section 5): every constant must be in it.
 	for _, typ := range []string{
 		TypeBookingCreated, TypeBookingApproved, TypeBookingRejected, TypeBookingCancelled, TypeBookingEdited,
 		TypeBookingNoShow, TypeBookingAutoClosed, TypeBookingBlocked, TypeBookingExpired,

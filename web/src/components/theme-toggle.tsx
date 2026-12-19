@@ -7,7 +7,6 @@ const OPTIONS = [
   { value: 'dark', label: 'Tema gelap', icon: Moon },
 ] as const
 
-/** The sun/moon pill of the Figma sidebar and landing nav. The active side is the theme in effect. */
 export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme()
 

@@ -27,31 +27,23 @@ type Config struct {
 	Argon2Iterations   uint32
 	Argon2Parallelism  uint8
 	CORSAllowedOrigins []string
-	// TrustedProxies are the ranges whose X-Real-IP header is believed (the reverse proxy in front of the API).
-	TrustedProxies []netip.Prefix
-	UploadDir      string
-	SSEHeartbeat   time.Duration
-	DBLockTimeout  time.Duration
-	// DevClockStart, when set, makes the server's clock start at this instant and run on from there, so an
-	// end-to-end run can book and check in at a fixed time of day. Zero means the real clock.
-	DevClockStart time.Time
+	TrustedProxies     []netip.Prefix
+	UploadDir          string
+	SSEHeartbeat       time.Duration
+	DBLockTimeout      time.Duration
+	DevClockStart      time.Time
 
-	// Business holds the BR-11 to BR-28 settings. The older booking and upload settings above stay until
-	// the phase that replaces the code reading them (bookings: Phase 3, uploads: Phase 3).
 	Business Business
 }
 
-// Load loads configuration from environment variables with optional .env file support.
 func Load() (*Config, error) {
-	// Best-effort load from .env in current or parent directory
 	_ = godotenv.Load(".env")
 	_ = godotenv.Load("../.env")
 	return load(os.Getenv)
 }
 
-// load builds the Config from get. Like the business settings, a malformed value stops the server instead
-// of falling back to the default: a typo in JWT_ACCESS_EXPIRY or COOKIE_SECURE would otherwise change how
-// sessions work without a word. Every malformed value is reported at once.
+// load stops on a malformed value instead of using the default: a typo in COOKIE_SECURE must not
+// silently change how sessions work.
 func load(get func(string) string) (*Config, error) {
 	r := envReader{get: get}
 	argonMemory := r.integer("ARGON2_MEMORY_KIB", 19*1024)
@@ -89,7 +81,6 @@ func load(get func(string) string) (*Config, error) {
 		return nil, fmt.Errorf("JWT_ACCESS_EXPIRY and REFRESH_TOKEN_EXPIRY must be positive")
 	}
 
-	// Checked before the conversion: a negative or huge value would wrap around in the unsigned type.
 	if argonMemory < 8 || int64(argonMemory) > math.MaxUint32 || argonIterations < 1 || int64(argonIterations) > math.MaxUint32 ||
 		argonParallelism < 1 || argonParallelism > math.MaxUint8 {
 		return nil, fmt.Errorf("ARGON2_* parameters are out of range")
@@ -98,7 +89,6 @@ func load(get func(string) string) (*Config, error) {
 	cfg.Argon2Iterations = uint32(argonIterations)
 	cfg.Argon2Parallelism = uint8(argonParallelism)
 
-	// The refresh cookie carries the session; without Secure it would travel over plain HTTP.
 	if cfg.AppEnv == "production" && !cfg.CookieSecure {
 		return nil, fmt.Errorf("COOKIE_SECURE must be true when APP_ENV=production")
 	}
@@ -152,8 +142,6 @@ func (r *envReader) boolean(key string, def bool) bool {
 	return b
 }
 
-// goDuration reads a Go duration ("15m", "25s") or a whole number of days ("7d"), which
-// time.ParseDuration lacks but .env.example documents.
 func (r *envReader) goDuration(key string, def time.Duration) time.Duration {
 	v := r.get(key)
 	if v == "" {
@@ -189,7 +177,6 @@ func getStringSliceEnv(get func(string) string, key string, defaultVal []string)
 	return defaultVal
 }
 
-// parseTrustedProxies reads CIDR ranges; a bare address counts as a single-host range.
 func parseTrustedProxies(entries []string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
 	for _, e := range entries {
@@ -206,10 +193,8 @@ func parseTrustedProxies(entries []string) ([]netip.Prefix, error) {
 	return out, nil
 }
 
-// parseDevClockStart reads DEV_CLOCK_START (RFC 3339, e.g. 2026-10-26T08:50:00+07:00). Every deadline in the
-// system (check-in windows, expiry, violations, token lifetimes) follows the server clock, so a moved clock in
-// production would hand out and take away bookings at the wrong time: the server refuses to start there.
-// A start more than REFRESH_TOKEN_EXPIRY in the past makes browsers drop the session cookie at once.
+// parseDevClockStart refuses production, where a moved clock would expire bookings and tokens at
+// the wrong time.
 func parseDevClockStart(val, appEnv string) (time.Time, error) {
 	if val == "" {
 		return time.Time{}, nil
@@ -224,9 +209,7 @@ func parseDevClockStart(val, appEnv string) (time.Time, error) {
 	return t, nil
 }
 
-// validateCORSOrigins refuses a wildcard: the API always answers with credentials allowed, and a
-// browser rejects "*" there, while a server that reflects the caller's origin instead would let any
-// site read authenticated responses. Each entry must be a bare origin (scheme and host, no path).
+// validateCORSOrigins refuses a wildcard, because every response allows credentials.
 func validateCORSOrigins(origins []string) error {
 	for _, o := range origins {
 		if o == "*" {

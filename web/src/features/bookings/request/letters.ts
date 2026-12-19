@@ -3,7 +3,6 @@ import { api } from '@/lib/api-client'
 import { type Attachment } from '@/lib/api-types'
 import { queryKeys } from '@/lib/query-keys'
 
-/** Letters this user uploaded before, newest first, so one can be attached again (BR-19). */
 export function useLetters(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.attachments.letters,
@@ -17,7 +16,6 @@ export function useLetters(enabled: boolean) {
   })
 }
 
-/** Uploads a letter; the server inspects the file itself, so any 422 comes back on the `file` field. */
 export function useUploadLetter() {
   const queryClient = useQueryClient()
   return useMutation({

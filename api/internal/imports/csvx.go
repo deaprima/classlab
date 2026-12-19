@@ -1,7 +1,4 @@
-// Package imports reads the CSV files TU and administrators upload each semester (brief BR-23, BR-24):
-// student accounts now, academic schedules in Phase 2. An import is always two steps, a preview that
-// stores nothing and an apply that must match the preview, and it is all-or-nothing. The file content
-// is never stored or logged; only its hash and a summary are kept.
+// Package imports reads the CSV files of student accounts and academic schedules (BR-23, BR-24).
 package imports
 
 import (
@@ -15,33 +12,27 @@ import (
 	"strings"
 )
 
-// RowError points at one cell of the uploaded file. Line 1 is the header.
 type RowError struct {
 	Line    int    `json:"line"`
 	Column  string `json:"column,omitempty"`
 	Message string `json:"message"`
 }
 
-// Row is one data line with its cells keyed by lower-cased header name.
 type Row struct {
 	Line  int
 	Cells map[string]string
 }
 
-// Table is a parsed CSV: the rows plus the SHA-256 of the raw bytes, used to refuse the same file twice.
 type Table struct {
 	Rows   []Row
 	SHA256 string
 }
 
-// Limits bound what a single upload may cost.
 type Limits struct {
 	MaxBytes int64
 	MaxRows  int
 }
 
-// FileError is a problem with the file as a whole (too large, unreadable, wrong header) rather than
-// with one row.
 type FileError struct{ Problems []RowError }
 
 func (e *FileError) Error() string {
@@ -57,11 +48,7 @@ func fileProblem(line int, column, format string, args ...any) *FileError {
 
 const utf8BOM = "\xef\xbb\xbf"
 
-// Parse reads a CSV with a header row. The separator, comma or semicolon, is detected from the header
-// line, a UTF-8 byte order mark is accepted, and reading stops at the limits instead of loading an
-// unbounded file. Columns in required must exist; columns not listed anywhere are ignored.
 func Parse(r io.Reader, lim Limits, required []string) (*Table, error) {
-	// One byte past the limit tells "exactly at the limit" apart from "over it".
 	raw, err := io.ReadAll(io.LimitReader(r, lim.MaxBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("reading upload: %w", err)
@@ -125,7 +112,7 @@ func Parse(r io.Reader, lim Limits, required []string) (*Table, error) {
 		if len(t.Rows) >= lim.MaxRows {
 			return nil, fileProblem(0, "", "File memuat lebih dari %d baris data.", lim.MaxRows)
 		}
-		line, _ := cr.FieldPos(0) // the line the record just read starts on
+		line, _ := cr.FieldPos(0)
 		cells := make(map[string]string, len(cols))
 		for name, i := range cols {
 			if i < len(rec) {
@@ -137,8 +124,6 @@ func Parse(r io.Reader, lim Limits, required []string) (*Table, error) {
 	return t, nil
 }
 
-// detectSeparator picks the semicolon when the header line has more semicolons than commas, which is how
-// Excel in an Indonesian locale writes CSV.
 func detectSeparator(text string) rune {
 	first, _, _ := strings.Cut(text, "\n")
 	if bytes.Count([]byte(first), []byte(";")) > bytes.Count([]byte(first), []byte(",")) {
@@ -156,7 +141,6 @@ func isBlank(rec []string) bool {
 	return true
 }
 
-// csvReason keeps the reader's message short and free of file content.
 func csvReason(err error) string {
 	var pe *csv.ParseError
 	if errors.As(err, &pe) && pe.Err != nil {

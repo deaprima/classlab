@@ -36,7 +36,6 @@ var (
 	phonePattern      = regexp.MustCompile(`^[0-9+()\- ]{6,20}$`)
 )
 
-// Options are the settings the service reads from configuration.
 type Options struct {
 	MinPasswordLength  int
 	TempPasswordLength int
@@ -67,14 +66,13 @@ type CreateInput struct {
 	OrgUnitID  uuid.UUID
 	Identifier string
 	Name       string
-	Email      string // optional
+	Email      string
 	Password   string
 	Role       httpx.Role
-	PicName    string // required for ORGANISASI, refused for other roles
+	PicName    string
 	PicPhone   string
 }
 
-// UpdateInput holds only the fields the caller sent; nil means "leave unchanged".
 type UpdateInput struct {
 	Name              *string
 	Email             *string
@@ -90,13 +88,10 @@ func (in UpdateInput) empty() bool {
 		in.PicName == nil && in.PicPhone == nil && !in.ClearBookingBlock
 }
 
-// onlyAdminFields reports whether the input touches anything TU may not change (BR-24).
 func (in UpdateInput) onlyAdminFields() bool {
 	return in.Role != nil || in.PicName != nil || in.PicPhone != nil || in.ClearBookingBlock
 }
 
-// mayManage reports whether actor may manage an account holding targetRole: administrators any
-// account, TU only students (BR-24).
 func mayManage(actor httpx.Principal, targetRole httpx.Role) bool {
 	switch actor.Role {
 	case httpx.RoleAdmin:
@@ -107,7 +102,6 @@ func mayManage(actor httpx.Principal, targetRole httpx.Role) bool {
 	return false
 }
 
-// Get returns the account for id. Used for /auth/me, so it is not restricted by role.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (User, error) {
 	row, err := s.q.GetUserByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -119,8 +113,6 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (User, error) {
 	return userRow(row).toUser(), nil
 }
 
-// Profile is Get plus the name of the account's org unit and, for a user who can book, the active
-// violation points (BR-14).
 func (s *Service) Profile(ctx context.Context, id uuid.UUID) (User, error) {
 	u, err := s.Get(ctx, id)
 	if err != nil {
@@ -141,7 +133,6 @@ func (s *Service) Profile(ctx context.Context, id uuid.UUID) (User, error) {
 	return u, nil
 }
 
-// ActivePoints sums the user's violation points that are not annulled and still inside the window.
 func (s *Service) ActivePoints(ctx context.Context, id uuid.UUID) (int, error) {
 	since := s.clock.Now().Add(-s.opts.ViolationWindow)
 	n, err := s.q.SumActiveViolationPoints(ctx, dbgen.SumActiveViolationPointsParams{UserID: id, CreatedAt: since})
@@ -155,7 +146,6 @@ func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter)
 	switch actor.Role {
 	case httpx.RoleAdmin:
 	case httpx.RoleTU:
-		// TU sees students only; asking for another role is an error, not an empty page.
 		if f.Role != nil && *f.Role != httpx.RoleMahasiswa {
 			return nil, 0, httpx.ErrForbidden
 		}
@@ -198,8 +188,6 @@ func (s *Service) List(ctx context.Context, actor httpx.Principal, f ListFilter)
 	return out, total, nil
 }
 
-// Create makes an account. Only administrators do; the password they choose is temporary, so the
-// owner must change it at first login (BR-24).
 func (s *Service) Create(ctx context.Context, actor httpx.Principal, in CreateInput) (User, error) {
 	if actor.Role != httpx.RoleAdmin {
 		return User{}, httpx.ErrForbidden
@@ -271,8 +259,6 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 	if actor.Role != httpx.RoleAdmin && actor.Role != httpx.RoleTU {
 		return User{}, httpx.ErrForbidden
 	}
-	// TU may change name, email and activation of students only; the role, contact person and block
-	// date stay with administrators.
 	if actor.Role == httpx.RoleTU && in.onlyAdminFields() {
 		return User{}, httpx.ErrForbidden
 	}
@@ -317,7 +303,7 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 		params.PicPhone = pgtype.Text{String: phone, Valid: true}
 	}
 
-	// An administrator who deactivates or demotes themselves could leave nobody able to manage accounts.
+	// Administrators could otherwise lock everyone out of account management.
 	if id == actor.UserID {
 		if in.IsActive != nil && !*in.IsActive {
 			problems = append(problems, httpx.ErrorDetail{Field: "is_active", Message: "Anda tidak dapat menonaktifkan akun sendiri."})
@@ -336,9 +322,8 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 		now := s.clock.Now()
 		params.UpdatedAt = now
 
-		// Changes that can remove an administrator are serialised and checked afterwards. The
-		// self-protection rule above is not enough: two administrators deactivating each other at the
-		// same moment would each pass it.
+		// Serialised, because two administrators deactivating each other at once would each pass
+		// the check above.
 		mayRemoveAdmin := (in.IsActive != nil && !*in.IsActive) || (in.Role != nil && *in.Role != httpx.RoleAdmin)
 		if mayRemoveAdmin {
 			if err := q.LockAdminGuard(ctx); err != nil {
@@ -346,7 +331,6 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 			}
 		}
 
-		// The row lock also makes the before-state in the audit log the state the update really started from.
 		beforeRow, err := q.LockUser(ctx, id)
 		if err != nil {
 			return err
@@ -372,7 +356,6 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 			}
 		}
 
-		// Deactivation must end existing sessions, not just block new logins.
 		if in.IsActive != nil && !*in.IsActive {
 			if err := q.RevokeUserRefreshTokens(ctx, dbgen.RevokeUserRefreshTokensParams{
 				UserID: id, RevokedAt: pgtype.Timestamptz{Time: now, Valid: true},
@@ -407,8 +390,6 @@ func (s *Service) Update(ctx context.Context, actor httpx.Principal, id uuid.UUI
 	return updated, nil
 }
 
-// ResetPassword replaces an account's password with a random temporary one and returns it. This is the
-// only time the value exists in clear: it is not stored, logged or written to the audit log (BR-24).
 func (s *Service) ResetPassword(ctx context.Context, actor httpx.Principal, id uuid.UUID) (string, error) {
 	if actor.Role != httpx.RoleAdmin && actor.Role != httpx.RoleTU {
 		return "", httpx.ErrForbidden
@@ -446,7 +427,7 @@ func (s *Service) ResetPassword(ctx context.Context, actor httpx.Principal, id u
 		}); err != nil {
 			return fmt.Errorf("revoking refresh tokens: %w", err)
 		}
-		// The entry says a reset happened, never what the new password is.
+		// Records that a reset happened, never the password.
 		after := target
 		after.MustChangePassword = true
 		return audit.Record(ctx, tx, audit.Entry{
@@ -466,8 +447,6 @@ func (s *Service) ResetPassword(ctx context.Context, actor httpx.Principal, id u
 	return temp, nil
 }
 
-// changeActions names what an update did, one audit action per kind of change. A request that changes
-// the role and the active flag together produces both lines, so either can be found by its action.
 func changeActions(before, after User) []string {
 	var actions []string
 	if before.Role != after.Role {
@@ -520,7 +499,6 @@ func validateName(v string) []httpx.ErrorDetail {
 
 func validateEmail(v string) []httpx.ErrorDetail {
 	addr, err := mail.ParseAddress(v)
-	// ParseAddress also accepts "Name <a@b>"; only the bare address is allowed here.
 	if err != nil || addr.Address != v || len(v) > 254 {
 		return []httpx.ErrorDetail{{Field: "email", Message: "Format email tidak valid."}}
 	}
@@ -534,11 +512,8 @@ func (s *Service) validatePassword(v string) []httpx.ErrorDetail {
 	return nil
 }
 
-// ValidatePassword checks a new password against the configured minimum.
 func (s *Service) ValidatePassword(v string) []httpx.ErrorDetail { return s.validatePassword(v) }
 
-// validatePIC requires the contact person on organisation accounts (BR-18) and refuses it elsewhere,
-// so the data is never silently dropped.
 func validatePIC(role httpx.Role, name, phone string) []httpx.ErrorDetail {
 	var problems []httpx.ErrorDetail
 	if role == httpx.RoleOrganisasi {
@@ -559,7 +534,6 @@ func validatePIC(role httpx.Role, name, phone string) []httpx.ErrorDetail {
 	return problems
 }
 
-// constraintDetail maps unique, foreign-key and check violations to a field error instead of a 500.
 func constraintDetail(err error) (httpx.ErrorDetail, bool) {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) {
@@ -578,13 +552,10 @@ func constraintDetail(err error) (httpx.ErrorDetail, bool) {
 	return httpx.ErrorDetail{}, false
 }
 
-// escapeLike neutralises LIKE wildcards so user input is matched literally.
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-// ValidateIdentifier, ValidateName and ValidateEmail expose the account field rules to the CSV import,
-// so a student created by import obeys the same rules as one created by an administrator.
 func ValidateIdentifier(v string) []httpx.ErrorDetail { return validateIdentifier(v) }
 func ValidateName(v string) []httpx.ErrorDetail       { return validateName(v) }
 func ValidateEmail(v string) []httpx.ErrorDetail      { return validateEmail(v) }

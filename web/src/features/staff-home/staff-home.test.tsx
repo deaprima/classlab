@@ -172,11 +172,9 @@ describe('Beranda per role', () => {
       .element(screen.getByRole('heading', { name: 'Hai, Hendra' }))
       .toBeVisible()
     await expect.element(screen.getByText('Pengajuan Menunggu')).toBeVisible()
-    // The clock sits in the page header and shows seconds in WIB.
     await expect
       .element(screen.getByLabelText('Waktu sekarang'))
       .toHaveTextContent(/\d{2}:\d{2}:\d{2}\s*WIB/)
-    // TU approves classrooms only: 1 of its 2 rooms is in use.
     await expect.element(screen.getByText('1 / 2')).toBeVisible()
     await expect.element(screen.getByText('50% sedang terpakai')).toBeVisible()
     await expect.element(screen.getByText('Praktikum Jaringan')).toBeVisible()
@@ -184,7 +182,6 @@ describe('Beranda per role', () => {
     await expect
       .element(screen.getByRole('img', { name: /2 ruang: 1 dipakai/ }))
       .toBeInTheDocument()
-    // Who is in the room now.
     await expect.element(screen.getByText('Kuliah Basis Data')).toBeVisible()
     await expect
       .element(screen.getByText('Sedang Dipakai Sekarang'))
@@ -223,7 +220,6 @@ describe('Beranda per role', () => {
     await expect.element(screen.getByText('1.248')).toBeVisible()
     await expect.element(screen.getByText('86', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('Tipe Ruang')).toBeVisible()
-    // Admin sees every room in the ring: 3 rooms, 1 in use.
     await expect
       .element(screen.getByRole('img', { name: /3 ruang: 1 dipakai/ }))
       .toBeInTheDocument()

@@ -20,8 +20,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// EditInput holds only the fields the caller sent; nil means "leave unchanged". The room cannot be changed:
-// cancel and ask again (BR-26). An empty notes or letter_number clears it.
 type EditInput struct {
 	StartAt            *time.Time
 	EndAt              *time.Time
@@ -38,23 +36,11 @@ func (in EditInput) empty() bool {
 		in.Details == nil && in.LetterAttachmentID == nil && in.LetterNumber == nil
 }
 
-// change is one field of an edit, recorded in the history as { from, to }.
 type change struct {
 	From any `json:"from"`
 	To   any `json:"to"`
 }
 
-// Edit lets the owner change a waiting or approved date up to EDIT_CUTOFF before it starts (BR-26). The
-// change goes through the same checks as creating (type limits, hours, capacity, letter, collisions with
-// everything but the booking itself) and then decides what the booking becomes:
-//
-//   - waiting: it keeps waiting and its expiry is not extended;
-//   - approved by the system: the approval decision is made again, so a booking that no longer qualifies
-//     goes back to waiting for a person;
-//   - approved by a person: a material change (time, head count, purpose, details, letter) sends it back to
-//     waiting for approval again, with a fresh expiry; a change to the notes alone changes nothing else.
-//
-// Every edit adds an EDITED event with what changed. In a multi-date request an edit touches one date only.
 func (s *Service) Edit(ctx context.Context, actor httpx.Principal, id uuid.UUID, in EditInput) (Booking, error) {
 	if !isRequester(actor) {
 		return Booking{}, httpx.ErrForbidden
@@ -86,7 +72,6 @@ func (s *Service) Edit(ctx context.Context, actor httpx.Principal, id uuid.UUID,
 		if cur.Status != dbgen.BookingStatusMENUNGGU && cur.Status != dbgen.BookingStatusDISETUJUI {
 			return invalidState(fmt.Sprintf("Booking berstatus %s tidak dapat diubah.", cur.Status))
 		}
-		// "Up to 60 minutes before it starts": the start that applies now, not the one being asked for.
 		if now.After(cur.StartAt.Add(-s.settings.EditCutoff)) {
 			return editWindowClosed(s.settings.EditCutoff)
 		}
@@ -103,14 +88,12 @@ func (s *Service) Edit(ctx context.Context, actor httpx.Principal, id uuid.UUID,
 		if len(problems) > 0 {
 			return httpx.ValidationError(problems...)
 		}
-		// The type's limits and the room's hours apply to the new window just as they did when it was made.
 		inForCheck := CreateInput{
 			Participants: next.participants, Details: next.details, LetterAttachmentID: next.letterID, LetterNumber: next.letterNumber,
 		}
 		if err := s.checkRequest(ctx, q, actor, inForCheck, []window{{no: 1, start: next.start, end: next.end}}, policy, room, now); err != nil {
 			return err
 		}
-		// A booking never collides with itself.
 		conflicts, err := overlap.Find(ctx, q, room.ID, []overlap.Window{{Start: next.start, End: next.end}}, uuid.Nil, cur.ID)
 		if err != nil {
 			return err
@@ -172,7 +155,6 @@ func (s *Service) Edit(ctx context.Context, actor httpx.Principal, id uuid.UUID,
 			return fmt.Errorf("reading updated booking: %w", err)
 		}
 		result = fromRow(view)
-		// Approvers hear about a request that waits again, not about a change they need not act on.
 		if material && row.Status == dbgen.BookingStatusMENUNGGU {
 			return s.notifyEdited(ctx, q, result, now)
 		}
@@ -184,7 +166,6 @@ func (s *Service) Edit(ctx context.Context, actor httpx.Principal, id uuid.UUID,
 	return result, nil
 }
 
-// editedValues is the booking as it would be after applying the request.
 type editedBooking struct {
 	start, end   time.Time
 	purpose      string
@@ -241,7 +222,6 @@ func editedValues(cur dbgen.Booking, in EditInput) editedBooking {
 	return next
 }
 
-// diff lists what the edit changes, as { field: { from, to } }.
 func diff(cur dbgen.Booking, next editedBooking) map[string]change {
 	out := map[string]change{}
 	if !cur.StartAt.Equal(next.start) {
@@ -281,8 +261,6 @@ func diff(cur dbgen.Booking, next editedBooking) map[string]change {
 	return out
 }
 
-// isMaterial says whether the edit changes anything an approver decided on: a change to the notes alone
-// does not (BR-26).
 func isMaterial(changes map[string]change) bool {
 	for field := range changes {
 		if field != "notes" {
@@ -292,7 +270,6 @@ func isMaterial(changes map[string]change) bool {
 	return false
 }
 
-// editState is the status and approval fields a booking ends up with after an edit.
 type editState struct {
 	status         dbgen.BookingStatus
 	mode           dbgen.ApprovalMode
@@ -313,7 +290,7 @@ func (s *Service) stateAfterEdit(ctx context.Context, q *dbgen.Queries, actor ht
 	}
 
 	if cur.Status == dbgen.BookingStatusMENUNGGU {
-		// Waiting stays waiting, and the clock is never extended; an earlier start can only shorten it.
+		// The expiry is never extended; an earlier start can only shorten it.
 		if cur.ExpiresAt.Valid && newStart.Before(cur.ExpiresAt.Time) {
 			keep.expiresAt = pgtype.Timestamptz{Time: newStart, Valid: true}
 		}
@@ -334,7 +311,6 @@ func (s *Service) stateAfterEdit(ctx context.Context, q *dbgen.Queries, actor ht
 		return waiting(dbgen.ApprovalModeMANUAL, cur.ManualReason, "Perubahan memerlukan persetujuan ulang."), nil
 	}
 
-	// Approved by the system: ask the same question again with today's facts (BR-17).
 	points, err := violations.ActivePoints(ctx, q, s.settings.Violations, cur.RequesterID, now)
 	if err != nil {
 		return editState{}, err

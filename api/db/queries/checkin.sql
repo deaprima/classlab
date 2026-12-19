@@ -1,7 +1,4 @@
--- Check-in and check-out (BR-11, BR-12). The booking row is locked before its status changes, so a
--- check-in cannot race a cancellation or a job (brief 4.4, point 5).
-
--- The QR is matched by room code. qr_token leaves the database only here and in GetRoomQR.
+-- qr_token leaves the database only here and in GetRoomQR.
 -- name: GetRoomForCheckin :one
 SELECT id, code, type, is_active, qr_token
 FROM rooms
@@ -25,8 +22,7 @@ UPDATE rooms SET qr_token = sqlc.arg(qr_token), qr_rotated_at = sqlc.arg(now), u
 WHERE id = sqlc.arg(id)
 RETURNING id, code, type, qr_token, qr_rotated_at;
 
--- Approved bookings of the user in the room whose check-in window contains now, i.e.
--- start_at - early <= now <= start_at + late, written as start_at in [now - late, now + early].
+-- start_at - early <= now <= start_at + late (BR-11).
 -- name: LockCheckinCandidates :many
 SELECT * FROM bookings
 WHERE requester_id = sqlc.arg(requester_id) AND room_id = sqlc.arg(room_id) AND status = 'DISETUJUI'
@@ -34,8 +30,6 @@ WHERE requester_id = sqlc.arg(requester_id) AND room_id = sqlc.arg(room_id) AND 
 ORDER BY start_at, id
 FOR UPDATE;
 
--- The next approved booking of the user in the room whose window has not opened yet, for the
--- NO_ELIGIBLE_BOOKING details.
 -- name: NextCheckinWindowStart :one
 SELECT start_at FROM bookings
 WHERE requester_id = $1 AND room_id = $2 AND status = 'DISETUJUI' AND start_at > $3
@@ -47,7 +41,6 @@ UPDATE bookings SET status = 'BERLANGSUNG', checked_in_at = sqlc.arg(now), updat
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
--- What the room looked like when the previous user left it (BR-11).
 -- name: LatestCheckoutOfRoom :one
 SELECT id, checked_out_at, checkout_condition, checkout_attachment_id
 FROM bookings

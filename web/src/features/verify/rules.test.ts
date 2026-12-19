@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { type Checkout } from '@/lib/api-types'
 import { filterByType, rangeFor, whenLabel } from './rules'
 
-// 2026-10-22 12:00 WIB
 const NOW = new Date('2026-10-22T05:00:00Z')
 
 describe('rangeFor', () => {

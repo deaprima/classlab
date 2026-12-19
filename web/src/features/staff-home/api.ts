@@ -4,7 +4,6 @@ import { type PaginationMeta } from '@/lib/api-types'
 
 type Page<T> = { data: T[]; meta: PaginationMeta }
 
-/** How many audit entries were written in [from, to) (ADMIN). */
 export function useAuditCount(range: { from: string; to: string }) {
   return useQuery({
     queryKey: ['audit-logs', 'count', range] as const,

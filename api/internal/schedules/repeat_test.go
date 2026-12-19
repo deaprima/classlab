@@ -26,9 +26,9 @@ func TestOccurrencesAreWeeklyAndUntilIsInclusive(t *testing.T) {
 		until string
 		want  int
 	}{
-		{"2026-10-20", 1}, // same day as the first session
-		{"2026-10-26", 1}, // the day before the second session
-		{"2026-10-27", 2}, // the day of the second session
+		{"2026-10-20", 1},
+		{"2026-10-26", 1},
+		{"2026-10-27", 2},
 		{"2026-11-10", 4},
 		{"2027-04-13", 26},
 	}
@@ -64,7 +64,6 @@ func TestOccurrencesKeepWallClockTimeAcrossMonthsAndYears(t *testing.T) {
 	}
 }
 
-// The "until" date is a WIB date: 22:00 UTC on the 19th is already the 20th in Jakarta.
 func TestOccurrencesTreatUntilAsAWIBDate(t *testing.T) {
 	start := time.Date(2026, 10, 19, 22, 0, 0, 0, time.UTC) // 20 Oct 05:00 WIB
 	got, problem := Occurrences(start, start.Add(time.Hour), "2026-10-27")
@@ -86,7 +85,6 @@ func TestOccurrencesRejectBadInput(t *testing.T) {
 		}
 	}
 
-	// 27 sessions: one more than the limit.
 	if _, problem := Occurrences(start, end, "2027-04-20"); problem == nil || problem.Field != "repeat.until" {
 		t.Errorf("27 sessions: problem = %v; want one on repeat.until", problem)
 	}

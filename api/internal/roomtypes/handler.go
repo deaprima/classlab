@@ -16,8 +16,6 @@ func NewHandler(svc *Service) *Handler {
 	return &Handler{svc: svc}
 }
 
-// Register mounts the routes on a router that is already behind httpx.Authenticate.
-// Reading is open to every role; only administrators change a policy.
 func (h *Handler) Register(r chi.Router) {
 	r.Get("/", h.list)
 	r.With(httpx.RequireRoles(httpx.RoleAdmin)).Patch("/{type}", h.update)
