@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/testcontainers/testcontainers-go"
+	tclog "github.com/testcontainers/testcontainers-go/log"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 )
@@ -32,6 +33,7 @@ var (
 
 func Run(m *testing.M) int {
 	ctx := context.Background()
+	tclog.SetDefault(tclog.NewNoopLogger())
 
 	ctr, err := tcpostgres.Run(ctx, "postgres:16.14-alpine",
 		tcpostgres.WithDatabase("postgres"),
